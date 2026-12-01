@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wireless_checklist_title">Wireless connection</string>
+    <string name="wireless_checklist_fix">Fix</string>
+    <string name="wireless_checklist_all_clear">Press Connect to start.</string>
+
+    <string name="wireless_step_listening">Car Bluetooth ready for Android Auto</string>
+    <string name="wireless_step_network_ready">Wi-Fi network ready</string>
+    <string name="wireless_step_phone_answered">Phone answered over Bluetooth</string>
+    <string name="wireless_step_phone_joined">Phone joined the Wi-Fi</string>
+    <string name="wireless_step_connected">Android Auto connected</string>
+
+    <string name="wireless_problem_bluetooth_off">The car\'s Bluetooth is off. Turn it on in the car\'s settings.</string>
+    <string name="wireless_problem_bluetooth_permission">Allow \"Nearby devices\" for this app so it can use Bluetooth.</string>
+    <string name="wireless_problem_location_off">Location is off. Wi-Fi Direct needs it on this car. Turn Location on.</string>
+    <string name="wireless_problem_location_permission">Allow Location for this app. Wi-Fi Direct needs it on this car.</string>
+    <string name="wireless_problem_nearby_permission">Allow \"Nearby devices\" for this app so it can create the Wi-Fi network.</string>
+    <string name="wireless_problem_wifi_off">The car\'s Wi-Fi is off. Turn it on. It doesn\'t need to join any network.</string>
+    <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct isn\'t available right now. Turn the car\'s hotspot off and its Wi-Fi on.</string>
+    <string name="wireless_problem_wifi_direct_other_app">Another app is using Wi-Fi Direct. Close other phone-link apps (CarPlay, CarLink and similar) and press Connect again.</string>
+    <string name="wireless_problem_wifi_direct_create_failed">The car couldn\'t create the Wi-Fi Direct network. Turn the car\'s Wi-Fi off and on, then press Connect again.</string>
+    <string name="wireless_problem_car_hotspot_off">The car\'s hotspot is off. Turn it on, or choose Wi-Fi Direct in Connection setup.</string>
+    <string name="wireless_problem_car_hotspot_not_saved">The car hotspot\'s name and password aren\'t saved. Enter them in Connection setup, or choose Wi-Fi Direct.</string>
+    <string name="wireless_problem_app_hotspot_refused">Android refused to start the app\'s hotspot. Keep this app open on screen and press Connect again.</string>
+    <string name="wireless_problem_app_hotspot_blocked">This car blocks hotspots, including the app\'s own. Use Wi-Fi Direct instead.</string>
+    <string name="wireless_problem_no_network_for_phone">The phone called in, but there was no Wi-Fi network to give it.</string>
+    <string name="wireless_problem_phone_join_failed">The phone couldn\'t join the car\'s Wi-Fi network.</string>
+    <string name="wireless_problem_phone_never_connected">The phone joined the Wi-Fi, but Android Auto didn\'t connect. Trying again.</string>
+    <string name="wireless_problem_wireless_off_in_settings">Wi-Fi isn\'t among this app\'s connection types, so wireless is off. Turn it on in Settings.</string>
+</resources>

@@ -13,6 +13,18 @@ internal class P2pSessionOwnership(recordedName: String? = null) {
     var networkName: String? = recordedName
         private set
 
+    /** The group name an earlier run recorded; a group it left behind is still ours to remove. */
+    private val recordedName: String? = recordedName?.takeIf { it.isNotBlank() }
+
+    /**
+     * Names of the groups this process asked for or adopted, oldest first, at most [MAX_KNOWN_NAMES].
+     *
+     * Only the newest is [networkName], but removeGroup returns before the old group is gone, and
+     * while it goes the radio still reports it. Matching the newest name alone made our own group,
+     * seen mid-removal, look like another app's, which stopped the whole session.
+     */
+    private val knownNames = LinkedHashSet<String>()
+
     fun start() { requested = true }
     fun stop() { requested = false; generation++; created = false }
     fun setEnabled(value: Boolean) {
@@ -20,18 +32,38 @@ internal class P2pSessionOwnership(recordedName: String? = null) {
         enabled = value
     }
     fun current(token: Int) = requested && enabled && token == generation
-    fun expect(name: String) { networkName = name }
+    fun expect(name: String) { networkName = name; remember(name) }
     fun created(token: Int): Boolean {
         if (!current(token)) return false
         created = true
         return true
     }
+
+    /** True for any group this process created or adopted, and for the one an earlier run recorded. */
     fun owns(isOwner: Boolean, name: String?): Boolean =
-        isOwner && !name.isNullOrBlank() && name == networkName
+        isOwner && !name.isNullOrBlank() &&
+            (name == networkName || name == recordedName || name in knownNames)
+
+    /** True only for the group the session is building or running now, not an older one of ours. */
+    fun isCurrent(name: String?): Boolean = !name.isNullOrBlank() && name == networkName
 
     // Legacy createGroup cannot choose a name. Adopt it only after our create succeeded.
     fun observeCreatedGroup(isOwner: Boolean, name: String?) {
-        if (created && networkName == null && isOwner && !name.isNullOrBlank()) networkName = name
+        if (created && networkName == null && isOwner && !name.isNullOrBlank()) {
+            networkName = name
+            remember(name)
+        }
     }
     fun expectSystemName() { networkName = null; created = false }
+
+    private fun remember(name: String) {
+        if (name.isBlank()) return
+        knownNames.remove(name)
+        knownNames.add(name)
+        while (knownNames.size > MAX_KNOWN_NAMES) knownNames.remove(knownNames.first())
+    }
+
+    companion object {
+        const val MAX_KNOWN_NAMES = 8
+    }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_aa_no_wifi_details">暂时没有可提供给手机的 Wi-Fi 网络。车载热点：打开车辆的热点（WPA2，英文名称），并在连接设置中保存其名称和密码。Wi-Fi Direct：保持车辆 Wi-Fi 开启、热点关闭。</string>
+    <string name="setup_hotspot_security_hint">请将车载热点的安全类型设为 WPA2（或 WPA2/WPA3）。Android Auto 无法加入仅使用 WPA3 的热点。</string>
+    <string name="setup_hotspot_name_ascii_warning">热点名称请仅使用英文字母和数字。名称包含其他字符的网络，部分手机可能无法找到。</string>
+</resources>

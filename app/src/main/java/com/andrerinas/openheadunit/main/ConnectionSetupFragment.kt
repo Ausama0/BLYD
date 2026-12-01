@@ -65,7 +65,9 @@ class ConnectionSetupFragment : Fragment() {
         card(root, getString(R.string.setup_choose_connection)) { box ->
             val options = listOf(
                 Triple(1, getString(R.string.setup_built_in_car_hotspot), getString(R.string.setup_car_hotspot_hint)),
-                Triple(0, getString(R.string.setup_wi_fi_direct), getString(R.string.setup_wifi_direct_hint))
+                Triple(0, getString(R.string.setup_wi_fi_direct), getString(R.string.setup_wifi_direct_hint)),
+                // The backup when the car's hotspot switch is locked and Wi-Fi Direct fails.
+                Triple(2, getString(R.string.app_hotspot_option), getString(R.string.app_hotspot_hint))
             )
             val wide = resources.configuration.screenWidthDp >= 850
             val choices = LinearLayout(requireContext()).apply {
@@ -114,6 +116,10 @@ class ConnectionSetupFragment : Fragment() {
             card(root, getString(R.string.setup_select_mode)) { box ->
                 text(box, getString(R.string.setup_existing_connection_hint), 16)
             }
+        } else if (settings.nativeApTransport == 2) {
+            card(root, getString(R.string.setup_prepare_car)) { box ->
+                text(box, getString(R.string.app_hotspot_instructions), 16)
+            }
         } else {
             card(root, getString(R.string.setup_prepare_car)) { box ->
                 text(box, getString(R.string.setup_wifi_direct_instructions), 16)
@@ -134,12 +140,27 @@ class ConnectionSetupFragment : Fragment() {
 
     private fun selectMode(mode: Int) {
         pendingCarHotspotSetup = false
+        val changed = settings.nativeApTransport != mode || settings.wifiConnectionMode != 3
         settings.nativeApTransport = mode
         settings.wifiConnectionMode = 3
-        // Choosing the car hotspot or Wi-Fi Direct here is a choice of WiFi. Without it among the
+        // Choosing any of the three routes here is a choice of WiFi. Without it among the
         // connection types (onboarding may have left only USB) the wireless route stays down.
         if (!WirelessScopePolicy.allowsWireless(settings.connectionModes)) {
             settings.connectionModes = settings.connectionModes + Settings.ConnectionMode.WIFI
+        }
+        if (changed) {
+            // Saving the choice used to be all this did. The running service kept the old network
+            // route, so after switching to Wi-Fi Direct nothing ever created a group and every
+            // request for one was dropped as "the manager was stopped" (seen on a Sealion 06).
+            // ACTION_START_WIRELESS re-runs initWifiMode(), which notices the new route.
+            try {
+                requireContext().startService(
+                    Intent(requireContext(), com.andrerinas.openheadunit.aap.AapService::class.java)
+                        .setAction(com.andrerinas.openheadunit.aap.AapService.ACTION_START_WIRELESS)
+                )
+            } catch (e: Exception) {
+                com.andrerinas.openheadunit.utils.AppLog.w("ConnectionSetup: could not restart wireless on the new route: ${e.message}")
+            }
         }
         render()
     }
@@ -150,7 +171,23 @@ class ConnectionSetupFragment : Fragment() {
             setPadding(dp(24), dp(12), dp(24), dp(12))
         }
         text(fields, getString(R.string.setup_hotspot_copy_hint), 16)
+        text(fields, getString(R.string.setup_hotspot_security_hint), 16)
         val name = EditText(requireContext()).apply { hint = getString(R.string.setup_hotspot_name); setText(settings.hotspotSsid); setSingleLine() }
+        // A warning, not a refusal: the name has to match the car exactly, so it can still be saved.
+        val nameWarning = TextView(requireContext()).apply {
+            text = getString(R.string.setup_hotspot_name_ascii_warning); textSize = 15f
+            setTextColor(color(android.R.color.holo_orange_light))
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        fun updateNameWarning() {
+            nameWarning.visibility = if (name.text.any { it.code !in 0x20..0x7e }) View.VISIBLE else View.GONE
+        }
+        name.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { updateNameWarning() }
+        })
+        updateNameWarning()
         val secret = EditText(requireContext()).apply {
             hint = getString(R.string.setup_hotspot_password); setText(settings.hotspotPassword); setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -169,7 +206,7 @@ class ConnectionSetupFragment : Fragment() {
         secret.setOnEditorActionListener { _, action, _ ->
             if (action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { hideKeyboard(); true } else false
         }
-        fields.addView(name); fields.addView(secret)
+        fields.addView(name); fields.addView(nameWarning); fields.addView(secret)
         fields.addView(CheckBox(requireContext()).apply {
             text = getString(R.string.setup_show_password)
             setOnCheckedChangeListener { _, checked ->

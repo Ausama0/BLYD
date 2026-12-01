@@ -62,4 +62,12 @@ class DiagnosticReportRedactorTest {
     @Test fun twoNamesOnOneLineAreBothHidden() {
         assertEquals("was SSID=[name], Now=1, then SSID: [name]", redact("was SSID=Old Car, Now=1, then SSID: New Car"))
     }
+
+    @Test fun theSizeOfAReceivedHandshakeMessageIsKept() {
+        // Which messages the phone sent, and how big, is how far the wireless handshake got.
+        val received = "NativeAA: [RX] Received Type 2 (12 bytes)"
+        assertEquals(received, redact(received))
+        // Worded the old way the whole line was dropped, for the word the filter treats as secret.
+        assertNull(redact("NativeAA: [RX] Received Type 2 (Payload size: 12)"))
+    }
 }

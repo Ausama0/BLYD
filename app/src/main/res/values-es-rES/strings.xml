@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DiAuto</string>
+    <string name="app_name">BLYD</string>
     <string name="menu">Menú</string>
     <string name="settings">Configuración</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Modo autónomo</string>
     <string name="to_android_auto">A Android Auto</string>
-    <string name="title">DiAuto</string>
+    <string name="title">BLYD</string>
     <string name="remove">Eliminar</string>
     <string name="usb">USB</string>
     <string name="dpi">Densidad de píxeles (DPI)</string>
@@ -836,7 +836,7 @@
     <string name="dpi_size_l">L</string>
     <string name="dpi_size_xl">XL</string>
     <string name="dpi_value_format">%1$d DPI</string>
-    <string name="github_issues_url">https://github.com/shihabal3amri/DiAuto/issues</string>
+    <string name="github_issues_url">https://github.com/Ausama0/BLYD/issues</string>
     <string name="support_rules_english_title">All posts in English</string>
     <string name="native_ap_transport_wifi_direct">WiFi Direct</string>
 </resources>

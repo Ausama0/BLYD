@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wireless_checklist_title">无线连接</string>
+    <string name="wireless_checklist_fix">修复</string>
+    <string name="wireless_checklist_all_clear">点击连接即可开始。</string>
+
+    <string name="wireless_step_listening">车辆蓝牙已为 Android Auto 准备就绪</string>
+    <string name="wireless_step_network_ready">Wi-Fi 网络已就绪</string>
+    <string name="wireless_step_phone_answered">手机已通过蓝牙响应</string>
+    <string name="wireless_step_phone_joined">手机已加入 Wi-Fi</string>
+    <string name="wireless_step_connected">Android Auto 已连接</string>
+
+    <string name="wireless_problem_bluetooth_off">车辆蓝牙已关闭。请在车辆设置中打开蓝牙。</string>
+    <string name="wireless_problem_bluetooth_permission">请为此应用允许\"附近设备\"权限，以便使用蓝牙。</string>
+    <string name="wireless_problem_location_off">定位已关闭。此车辆的 Wi-Fi Direct 需要开启定位。请打开定位。</string>
+    <string name="wireless_problem_location_permission">请为此应用允许位置信息权限。此车辆的 Wi-Fi Direct 需要该权限。</string>
+    <string name="wireless_problem_nearby_permission">请为此应用允许\"附近设备\"权限，以便创建 Wi-Fi 网络。</string>
+    <string name="wireless_problem_wifi_off">车辆 Wi-Fi 已关闭。请将其打开，无需连接任何网络。</string>
+    <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct 当前不可用。请关闭车载热点并打开车辆 Wi-Fi。</string>
+    <string name="wireless_problem_wifi_direct_other_app">另一个应用正在使用 Wi-Fi Direct。请关闭其他手机互联应用（CarPlay、CarLink 等），然后再次点击连接。</string>
+    <string name="wireless_problem_wifi_direct_create_failed">车辆无法创建 Wi-Fi Direct 网络。请关闭再打开车辆 Wi-Fi，然后再次点击连接。</string>
+    <string name="wireless_problem_car_hotspot_off">车载热点已关闭。请打开热点，或在连接设置中选择 Wi-Fi Direct。</string>
+    <string name="wireless_problem_car_hotspot_not_saved">尚未保存车载热点的名称和密码。请在连接设置中输入，或选择 Wi-Fi Direct。</string>
+    <string name="wireless_problem_app_hotspot_refused">Android 拒绝启动应用热点。请让此应用保持在屏幕上打开，然后再次点击连接。</string>
+    <string name="wireless_problem_app_hotspot_blocked">此车辆会阻止热点，包括应用自身的热点。请改用 Wi-Fi Direct。</string>
+    <string name="wireless_problem_no_network_for_phone">手机已发起连接，但没有可提供给它的 Wi-Fi 网络。</string>
+    <string name="wireless_problem_phone_join_failed">手机无法加入车辆的 Wi-Fi 网络。</string>
+    <string name="wireless_problem_phone_never_connected">手机已加入 Wi-Fi，但 Android Auto 未连接。正在重试。</string>
+    <string name="wireless_problem_wireless_off_in_settings">Wi-Fi 不在此应用的连接类型中，因此无线连接已关闭。请在设置中开启。</string>
+</resources>

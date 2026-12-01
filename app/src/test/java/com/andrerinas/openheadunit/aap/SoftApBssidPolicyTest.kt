@@ -2,6 +2,7 @@ package com.andrerinas.openheadunit.aap
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -94,6 +95,40 @@ class SoftApBssidPolicyTest {
         )
         // A dash-written placeholder is still a placeholder.
         assertFalse(SoftApBssidPolicy.isUsable("02-00-00-00-00-00"))
+    }
+
+    @Test
+    fun `the reported source is the rung choose took`() {
+        assertEquals(SoftApBssidPolicy.Source.STATIC,
+            SoftApBssidPolicy.sourceOf("aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66", null, null))
+        assertEquals(SoftApBssidPolicy.Source.SHELL,
+            SoftApBssidPolicy.sourceOf("0", "11:22:33:44:55:66", "77:88:99:aa:bb:cc", null))
+        assertEquals(SoftApBssidPolicy.Source.HARDWARE,
+            SoftApBssidPolicy.sourceOf(null, "02:00:00:00:00:00", "77:88:99:aa:bb:cc", null))
+        assertEquals(SoftApBssidPolicy.Source.IPV6,
+            SoftApBssidPolicy.sourceOf("0", null, "02:00:00:00:00:00", "4e:b1:c7:94:48:3f"))
+        assertEquals(SoftApBssidPolicy.Source.NONE, SoftApBssidPolicy.sourceOf(null, null, null, null))
+        assertEquals("derived from ap0 IPv6", SoftApBssidPolicy.describe(SoftApBssidPolicy.Source.IPV6, "ap0"))
+        assertEquals("static setting", SoftApBssidPolicy.describe(SoftApBssidPolicy.Source.STATIC, "ap0"))
+    }
+
+    @Test
+    fun `a static setting that disagrees with the live address is reported, not replaced`() {
+        assertEquals(
+            SoftApBssidPolicy.Source.IPV6 to "4E:B1:C7:94:48:3F",
+            SoftApBssidPolicy.staticMismatch("AA:BB:CC:DD:EE:FF", null, "02:00:00:00:00:00", "4e:b1:c7:94:48:3f")
+        )
+        // The value used does not change: the static setting still wins.
+        assertEquals("AA:BB:CC:DD:EE:FF",
+            SoftApBssidPolicy.choose("AA:BB:CC:DD:EE:FF", null, "02:00:00:00:00:00", "4e:b1:c7:94:48:3f"))
+    }
+
+    @Test
+    fun `no mismatch without a usable static setting, without a live address, or when they agree`() {
+        assertNull(SoftApBssidPolicy.staticMismatch("0", "11:22:33:44:55:66", null, null))
+        assertNull(SoftApBssidPolicy.staticMismatch(null, "11:22:33:44:55:66", null, null))
+        assertNull(SoftApBssidPolicy.staticMismatch("aa:bb:cc:dd:ee:ff", null, "02:00:00:00:00:00", null))
+        assertNull(SoftApBssidPolicy.staticMismatch("aa-bb-cc-dd-ee-ff", "AA:BB:CC:DD:EE:FF", null, null))
     }
 
     @Test

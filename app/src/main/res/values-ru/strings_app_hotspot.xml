@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app hotspot route (Settings.nativeApTransport 2, LocalHotspotCredentialsProvider). -->
+<resources>
+    <string name="app_hotspot_option">Точка доступа приложения (экспериментально)</string>
+    <string name="app_hotspot_option_short">Точка доступа приложения</string>
+    <string name="app_hotspot_hint">BLYD создаёт собственную частную сеть Wi-Fi. Используйте её, если точка доступа автомобиля заблокирована, а Wi-Fi Direct не подключается. Не закрывайте BLYD во время подключения.</string>
+    <string name="app_hotspot_settings_hint">Экспериментально. BLYD создаёт собственную частную сеть Wi-Fi. Используйте её, если точка доступа автомобиля заблокирована, а Wi-Fi Direct не подключается. Держите BLYD открытым на экране во время подключения. Если сеть работает на 2,4 ГГц, изображение ограничено разрешением 720p и частотой 30 кадров/с.</string>
+    <string name="app_hotspot_instructions">Разрешите доступ к местоположению и устройствам поблизости по запросу и не выключайте геолокацию. Держите BLYD открытым на экране, пока телефон подключается: Android может отказаться запускать точку доступа, если BLYD работает в фоне. Если сеть работает на 2,4 ГГц, изображение ограничено разрешением 720p и частотой 30 кадров/с.</string>
+    <string name="app_hotspot_toast_needs_android_8">Для точки доступа BLYD нужен Android 8 или новее. Выберите вместо неё Wi-Fi Direct.</string>
+    <string name="app_hotspot_toast_permission">Для точки доступа BLYD нужны разрешения на доступ к местоположению и устройствам поблизости, а также включённая геолокация.</string>
+    <string name="app_hotspot_toast_blocked">Этот автомобиль блокирует точки доступа, включая точку доступа BLYD. Выберите вместо неё Wi-Fi Direct.</string>
+    <string name="app_hotspot_toast_unsupported">Точка доступа BLYD на этом автомобиле использует тип защиты, о котором нельзя сообщить Android Auto. Выберите вместо неё Wi-Fi Direct.</string>
+    <string name="app_hotspot_toast_gave_up">Не удалось запустить точку доступа BLYD. Держите BLYD открытым и нажмите «Подключить», чтобы повторить попытку, или выберите Wi-Fi Direct.</string>
+</resources>

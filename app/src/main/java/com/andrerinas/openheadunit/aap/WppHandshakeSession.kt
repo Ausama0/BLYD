@@ -35,6 +35,11 @@ enum class WppStage {
     AWAIT_INFO_REQUEST,
     /** Credentials delivered; the phone is associating, doing WPS and getting a DHCP lease. */
     SETTLING,
+    /**
+     * The phone reported a good join after Type 3, on a transport that sets a short bound: it is
+     * on the network and its session is due. Ends as [SETTLING] does. From Open Headunit 3462c974.
+     */
+    JOINED,
     /** The phone's projection session landed. */
     DONE,
     /** The exchange ended without a session. */
@@ -120,7 +125,16 @@ sealed class WppAction {
  * @param versionExchangeEnabled whether to open with [WppMessageType.VERSION_REQUEST]. False sends
  *   exactly what shipped before it existed.
  */
-class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
+class WppHandshakeSession(
+    private val versionExchangeEnabled: Boolean,
+    /**
+     * The wait in [WppStage.JOINED], or null for transports that keep the [WppStage.SETTLING]
+     * rules. Android Auto can drop a hotspot 0.2 s after reporting the join, and then waits on
+     * a Bluetooth event that never comes; the short bound lets the wake go out in seconds rather
+     * than after the 45-90 s settle.
+     */
+    private val joinedTimeoutMs: Long? = null,
+) {
 
     companion object {
         /** How long to wait for the phone's version response before carrying on without it.
@@ -154,6 +168,12 @@ class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
     /** Credentials arrived while we were still waiting on the version response. */
     private var credentialsLatched = false
 
+    /** Whether this exchange sent Type 3: only then is a join report a join of the credentials we sent. */
+    private var sentInfoResponse = false
+
+    /** True while the phone's session is due: inside the settling window or after a join report. */
+    val awaitsSession: Boolean get() = stage == WppStage.SETTLING || stage == WppStage.JOINED
+
     /** Total time allowed in [WppStage.SETTLING], grown by [WppAction.ExtendSettle]. */
     private var settleBudgetMs = NativeHandoffPolicy.SETTLE_TIMEOUT_MS
 
@@ -166,6 +186,7 @@ class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
         WppStage.AWAIT_VERSION -> VERSION_RESPONSE_TIMEOUT_MS
         WppStage.AWAIT_INFO_REQUEST -> INFO_REQUEST_TIMEOUT_MS
         WppStage.SETTLING -> settleBudgetMs
+        WppStage.JOINED -> joinedTimeoutMs
         // AWAIT_CREDENTIALS is bounded by the caller's own credential wait, which ends in
         // CredentialsReady or CredentialsUnavailable; NEW, DONE and FAILED never expire.
         else -> null
@@ -194,7 +215,7 @@ class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
             WppStage.AWAIT_VERSION -> onAwaitVersion(event)
             WppStage.AWAIT_CREDENTIALS -> onAwaitCredentials(event)
             WppStage.AWAIT_INFO_REQUEST -> onAwaitInfoRequest(event)
-            WppStage.SETTLING -> onSettling(event)
+            WppStage.SETTLING, WppStage.JOINED -> onSettling(event)
             WppStage.DONE, WppStage.FAILED -> emptyList()
         }
     }
@@ -244,6 +265,7 @@ class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
     private fun onAwaitInfoRequest(event: WppEvent): List<WppAction> = when {
         event is WppEvent.MessageReceived && event.type == WppMessageType.INFO_REQUEST -> {
             stage = WppStage.SETTLING
+            sentInfoResponse = true
             listOf(WppAction.SendInfoResponse)
         }
         event is WppEvent.MessageReceived && event.type == WppMessageType.START_RESPONSE ->
@@ -271,15 +293,28 @@ class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
                 fail("phone reported join failure (type ${event.type}, status=${event.status})", wifiJoinFailed = true) +
                     WppAction.ResumePoke
             } else if (event.type == WppMessageType.CONNECT_STATUS) {
-                extendSettle()
+                when {
+                    stage == WppStage.JOINED -> emptyList()
+                    // The phone is on the network: its session is due within seconds, not the
+                    // settle window. Only for transports that ask for it (see joinedTimeoutMs).
+                    joinedTimeoutMs != null && sentInfoResponse -> {
+                        stage = WppStage.JOINED
+                        emptyList()
+                    }
+                    else -> extendSettle()
+                }
             } else {
                 // A successful type 7 is an acknowledgement, not progress on the join.
                 emptyList()
             }
         // aa-proxy-rs re-sends the credentials when the phone asks twice; a phone that asks again
         // has not given up, and refusing it would strand a handoff that could still complete.
-        event is WppEvent.MessageReceived && event.type == WppMessageType.INFO_REQUEST ->
+        event is WppEvent.MessageReceived && event.type == WppMessageType.INFO_REQUEST -> {
+            // A phone that asks again is still joining: back to the settling rules.
+            stage = WppStage.SETTLING
+            sentInfoResponse = true
             listOf(WppAction.SendInfoResponse)
+        }
         // Today's behaviour: leave the listeners open and let the wake poke retry.
         event is WppEvent.SettleTimeout -> {
             stage = WppStage.FAILED
@@ -300,6 +335,7 @@ class WppHandshakeSession(private val versionExchangeEnabled: Boolean) {
             // It asked while the network was still coming up: answer both back to back rather
             // than wait for it to ask again.
             stage = WppStage.SETTLING
+            sentInfoResponse = true
             listOf(WppAction.SendStartRequest, WppAction.SendInfoResponse)
         } else {
             stage = WppStage.AWAIT_INFO_REQUEST

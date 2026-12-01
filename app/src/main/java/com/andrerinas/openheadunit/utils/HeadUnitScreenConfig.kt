@@ -36,6 +36,11 @@ object HeadUnitScreenConfig {
     // was not sending (#61). Null between sessions, where the lock alone decides as it always did.
     @Volatile private var announced: SessionShapePolicy.Shape? = null
 
+    // The most the link the next session runs on can carry, or null when it puts no limit on the
+    // resolution (USB, and every wireless route but the app hotspot on 2.4 GHz). Set by service
+    // discovery before it reads the resolution; see setLinkCeiling().
+    @Volatile private var linkCeiling: Settings.Resolution? = null
+
     private lateinit var currentSettings: Settings // Store settings instance
 
     // System Insets (Bars/Cutouts)
@@ -222,6 +227,28 @@ object HeadUnitScreenConfig {
         systemInsetBottom = 0
         isResolutionLocked = false
         announced = null
+        linkCeiling = null
+    }
+
+    /**
+     * The most the link of the session about to be announced can carry, or null for no limit.
+     * Applied like the panel cap in [cappedFor] — min(chosen, ceiling), so a lower choice is never
+     * raised — which keeps the touch mapping and the margins computed for the size the phone sends.
+     *
+     * A change re-chooses at once, dropping a lock left by an earlier session (one the transport
+     * ended keeps it): that lock holds a size chosen under the old ceiling, and the next session
+     * would otherwise inherit a 720p cap it does not need, or miss one it does. A running session
+     * is never touched; the ceiling then waits for the next one.
+     */
+    @Synchronized
+    fun setLinkCeiling(ceiling: Settings.Resolution?) {
+        if (linkCeiling == ceiling) return
+        AppLog.i("[RES_CAP] link ceiling ${linkCeiling?.resName ?: "none"} -> ${ceiling?.resName ?: "none"}")
+        linkCeiling = ceiling
+        if (isInitialized && announced == null) {
+            dropLock()
+            recalculate()
+        }
     }
 
     @Synchronized
@@ -330,7 +357,10 @@ object HeadUnitScreenConfig {
         portrait: Boolean
     ): Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType {
         val panelCeiling = autoResolutionForPanel(realW, realH, portrait, canNegotiateHevcHighResolution())
-        return if (pixelsOf(requested) > pixelsOf(panelCeiling)) panelCeiling else requested
+        val panelCapped = if (pixelsOf(requested) > pixelsOf(panelCeiling)) panelCeiling else requested
+        // And to what the link can carry (setLinkCeiling), the same min(current, ceiling) shape.
+        val link = linkCeiling?.let { protoForResolution(it, portrait) } ?: return panelCapped
+        return if (pixelsOf(panelCapped) > pixelsOf(link)) link else panelCapped
     }
 
     private fun sizeOf(type: Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType): SessionShapePolicy.Size {

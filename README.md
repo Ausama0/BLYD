@@ -1,96 +1,97 @@
-# DiAuto
+# BLYD
 
-**Android Auto on your BYD display. Wireless or USB.**
+**Android Auto on your BYD's screen, over USB or wirelessly.**
 
-> **BYD support scope:** These projects focus on BYD cars. They may work on other brands, but other brands are unsupported and there are no plans to add support or fix brand-specific incompatibilities.
+BLYD is an app you install **on the car's head unit** (BYD DiLink). Your phone then connects
+with its own built-in Android Auto — no phone app, dongle or root needed.
 
-[Download & installation](https://shihabal3amri.github.io/DiAuto/) ·
-[Latest release](https://github.com/shihabal3amri/DiAuto/releases/latest) ·
-[Telegram updates](https://t.me/byd_localized)
+BLYD is a fork of [DiAuto](https://github.com/shihabal3amri/DiAuto), which is itself based on
+[Open Headunit](https://github.com/andreknieriem/open-headunit) and Michael Reid's original
+[headunit](https://github.com/mikereidis/headunit). It exists to make **wireless** Android Auto
+work on BYD models where DiAuto only connects over USB, starting with the **Sealion 06 / Seal 6
+(DiLink 5.0, Android 12)**.
 
-[English](https://shihabal3amri.github.io/DiAuto/) · [العربية](https://shihabal3amri.github.io/DiAuto/ar/) · [Русский](https://shihabal3amri.github.io/DiAuto/ru/) · [Español](https://shihabal3amri.github.io/DiAuto/es/) · [简体中文](https://shihabal3amri.github.io/DiAuto/zh-Hans/)
+> **Status: experimental.** USB works on the Sealion 06. The wireless fixes below are built from
+> logs taken in that car but have not been confirmed in a car yet. Reports are very welcome.
 
-Install DiAuto **on the car**, then connect a compatible Android phone using its built-in
-Android Auto support. **No additional phone companion app, dongle, external hardware,
-root or firmware modification is required.** An Android phone is still required;
-this is not Apple CarPlay.
+## What BLYD adds to DiAuto
 
-![Android Auto with the current music card and a freely panned map, without a destination](site/assets/projection-music.png)
+**Wireless fixes**
+- Switching the network route (Wi-Fi Direct / car hotspot / app hotspot) now restarts wireless on
+  the new route. Before, Wi-Fi Direct was never started after switching to it, and every attempt
+  ended with "no Wi-Fi credentials".
+- Wi-Fi Direct is sturdier: it rebuilds a network that something else removed, falls back from
+  5 GHz when a group never forms, no longer mistakes its own group for another app's, and keeps
+  the same network name and key every drive so the phone rejoins faster.
+- Network names are English letters and digits only (a car named in Chinese produced a name some
+  phones could not join).
+- On Android 10–12, Wi-Fi Direct keeps working while the app is in the background.
+- **App hotspot**: a new route where BLYD starts its own private Wi-Fi network, for cars whose
+  hotspot switch is locked. On 2.4 GHz the picture is capped at 720p / 30 fps.
+- Pressing Connect can no longer be cancelled by the app itself; the wake-up loop no longer dies
+  after one failed attempt; the listeners open as soon as the car's Bluetooth turns on.
+- No second "hands-free" Bluetooth record next to the car's own (from Open Headunit).
+- One version request over Wi-Fi instead of three, and late replies kept out of the encrypted
+  handshake (from Open Headunit).
+- A phone that joined the hotspot but never connected is woken again after 8 s (from Open Headunit).
 
-## What’s new in 0.3.12
+**Seeing what happens**
+- A **live checklist** on the home screen: Bluetooth ready → Wi-Fi network ready → phone answered →
+  phone joined → Android Auto connected, with the reason and a **Fix** button when a step fails
+  (Location off, a missing permission, Wi-Fi off, another app using Wi-Fi Direct…).
+- A much fuller diagnostic report (Settings → Diagnostics), including a "Wireless setup" section
+  and a one-line summary of every connection attempt.
 
-- Android Auto’s map on the instrument cluster (Google Maps, Waze) with DiPlay’s turn card, following the cluster theme by itself.
-- Windshield HUD arrows appear as soon as a route starts and stay on, and numbered roundabouts show their exit.
-- Reconnecting during a route no longer ends in “Connection lost”, and a reconnect loop on the car’s Wi-Fi is fixed.
-- Exiting Android Auto from the phone no longer reconnects by itself, and a phone removed from auto-start stays removed.
-- Hiding the status bar no longer drops the picture to 800x480, and head units without a verified HEVC decoder get 1080p.
-- DiLink 3.0: HUD and cluster guidance, and a long press on the voice button opens the phone’s assistant.
+English and Arabic are complete; the new texts are also in Spanish, Russian and Simplified Chinese.
 
-## Features
+## Install
 
-- Native wireless Android Auto, with USB data-cable support.
-- BYD windshield navigation arrows, distance and street names on verified firmware, without ADB.
-- Improved recovery when the Wi-Fi Direct interface appears late; explicit Static BSSID remains supported.
-- Automatic Wi-Fi Direct address recovery on supported DiLink firmware, without ADB setup.
-- Car-friendly home screen, simplified settings and redesigned option dialogs.
-- Music-through-car-Bluetooth mode to avoid competing media audio focus.
-- Automatic preference for the car's existing non-DFS 5 GHz Wi-Fi channel when supported,
-  with normal band selection as a fallback.
-- Bounded SurfaceView frame pacing, full-screen 1080p and corrected touch alignment.
+1. Download the APK from [Releases](https://github.com/Ausama0/BLYD/releases) (when available), or
+   build it (below).
+2. Park the car and install the APK on the head unit, using the method your firmware allows
+   (USB drive, file manager, or ADB).
+3. Open BLYD and allow every permission it asks for — **Nearby devices** and **Location** are
+   required for wireless.
+4. If you also have DiAuto installed, force-stop it before connecting: both answer the same
+   Bluetooth service.
 
-## Compatibility and setup
+## Connect wirelessly
 
-Tested on **BYD DiLink 5.1 with Android 13**, using wireless and physical USB connections.
-Other models and firmware versions are not yet verified. A compatible Android phone
-with functioning Android Auto is required. The app and website support English, Simplified Chinese, Arabic, Russian and Spanish. Other existing community translations remain available.
-
-See [BYD HUD compatibility and cleanup limits](docs/BYD_NAVIGATION.md).
-
-See the [installation guide](docs/INSTALL.md), including permissions, Static BSSID and
-upgrading from private previews. APK installation must be allowed by your head unit.
-Set up while parked.
-
-The tested panel exposes approximately 58 Hz. Recent wireless map-drag samples reached
-47–58 displayed FPS after Wi-Fi channel alignment, with remaining variation and occasional
-stalls. **Constant 60 FPS is not promised.** See [validation notes](docs/REVIEW.md).
+1. Pair your phone in the car's Bluetooth settings.
+2. In BLYD's **Connection setup**, pick a route:
+   - **Wi-Fi Direct** (try first): keep the car's Wi-Fi **on** and its hotspot **off**, and Location on.
+   - **App hotspot**: when Wi-Fi Direct doesn't connect, or the car's hotspot is locked.
+   - **Car hotspot**: switch on the car's hotspot (WPA2, English name) and enter its name and
+     password in Connection setup.
+3. Keep BLYD on screen and press **Connect**. Watch the checklist.
+4. If it fails: **Settings → Diagnostics → Save diagnostic report**, and attach it to an
+   [issue](https://github.com/Ausama0/BLYD/issues) with your car model and firmware.
 
 ## Build
 
-Requires JDK 17, Android SDK 36, NDK `29.0.14206865`, and CMake `3.22.1`.
-Set `ANDROID_HOME` or an untracked `local.properties` with `sdk.dir=...`.
+Requires JDK 17, Android SDK 36, NDK `29.0.14206865` and CMake `3.22.1`. Set `ANDROID_HOME` or
+create an untracked `local.properties` with `sdk.dir=...`.
 
 ```sh
 ./gradlew :app:testGithubDebugUnitTest :app:assembleGithubDebug :app:assembleGithubRelease
 ```
 
-APKs are under `app/build/outputs/apk/github/`. Release builds use R8/resource shrinking.
-They are unsigned unless an untracked `key.properties` provides:
-
-```properties
-storeFile=/absolute/path/to/your-release-keystore.p12
-storePassword=YOUR_PRIVATE_PASSWORD
-keyAlias=YOUR_KEY_ALIAS
-keyPassword=YOUR_PRIVATE_PASSWORD
-```
-
-Never commit signing keys or passwords. Your self-built APK will not upgrade a public
-release unless signed with the same key. The public release signing key is held privately
-by the maintainer. Application ID: `com.andrerinas.headunitrevived`.
-Only the `github` flavor is covered by this fork's CI.
-
-## Website
-
-Five static language editions live under `site/`. Edit `site/content.json`, then run
-`python3 scripts/build_site.py`. GitHub Actions deploys only `site/` to GitHub Pages.
+APKs land in `app/build/outputs/apk/github/`. The debug build installs as **BLYD Test**
+(`com.blyd.auto.test`) beside the release (`com.blyd.auto`). Release builds are signed only when
+an untracked `key.properties` provides `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
+Never commit signing keys or passwords.
 
 ## Credits and license
 
-DiAuto is an independent fork of [Open Headunit](https://github.com/andreknieriem/open-headunit),
-based on work by its contributors and [Michael Reid](https://github.com/mikereidis/headunit).
-The local DiLink fork began from upstream commit `562c8dc`; the first public snapshot
-includes the DiAuto modifications developed from that fork.
+BLYD is free software under the [GNU AGPL-3.0](LICENSE). If you distribute a modified version,
+you must publish its source too.
 
-See [LICENSE](LICENSE) (AGPL-3.0), original copyright notices, in-app credits and
-[third-party notices](docs/THIRD_PARTY.md). This repository contains the source for the
-published app. Android Auto is a Google trademark. This project is not affiliated with
-or endorsed by Google or BYD.
+- [DiAuto](https://github.com/shihabal3amri/DiAuto) by shihabal3amri — BYD support, the home
+  screen and most of the DiLink-specific work ([original README](docs/DIAUTO-README.md)).
+- [Open Headunit](https://github.com/andreknieriem/open-headunit) by andreknieriem and contributors.
+- [headunit](https://github.com/mikereidis/headunit) by Michael Reid
+  ([copyright notice](COPYRIGHT_MICHAEL_REID_GPLv3AFFERO.txt)).
+- Third-party notices: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+
+Android Auto is a trademark of Google LLC. BLYD is not affiliated with or endorsed by Google,
+BYD or the DiAuto and Open Headunit projects.

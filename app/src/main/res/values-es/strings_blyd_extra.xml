@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_aa_no_wifi_details">Todavía no hay ninguna red Wi-Fi que ofrecer al teléfono. Punto de acceso del coche: activa el punto de acceso del coche (WPA2, nombre con letras inglesas) y guarda su nombre y contraseña en Configuración de conexión. Wi-Fi Direct: mantén el Wi-Fi del coche activado y su punto de acceso desactivado.</string>
+    <string name="setup_hotspot_security_hint">Configura la seguridad del punto de acceso del coche en WPA2 (o WPA2/WPA3). Android Auto no puede conectarse a un punto de acceso solo WPA3.</string>
+    <string name="setup_hotspot_name_ascii_warning">Usa un nombre de punto de acceso solo con letras inglesas y números. Algunos teléfonos no encuentran una red cuyo nombre tiene otros caracteres.</string>
+</resources>

@@ -53,11 +53,19 @@ object SoftApNetworkPolicy {
      * needed extending three times. [NativeCredentialsPolicy.shouldPublishCredentials] is the
      * defence that does not depend on knowing every name in advance.
      */
-    private val EXCLUDED_PREFIXES = listOf("p2p-", "tun", "dummy", "apcli", "sta", "seth_lte", "ccmni", "rmnet")
+    private val EXCLUDED_PREFIXES = listOf(
+        "p2p-", "tun", "dummy", "apcli", "sta", "seth_lte", "ccmni", "rmnet",
+        // DiLink 5.0 names its modem data interfaces r_rmnet_data*; bt-pan is Bluetooth tethering.
+        "r_rmnet", "bt-pan"
+    )
     // BYD's wired/modem interfaces are already up when its hotspot is still starting. A global
-    // ENABLED state does not make eth0 the AP. Match numbered Ethernet names, leaving unusual
-    // vendor AP names such as eth_ap available; an explicit override also bypasses this guess.
-    private val ETHERNET_NAME = Regex("eth[0-9]+")
+    // ENABLED state does not make eth0 the AP. Match numbered Ethernet names and their VLANs
+    // (eth0.100), leaving unusual vendor AP names such as eth_ap available; an explicit override
+    // also bypasses this guess.
+    private val ETHERNET_NAME = Regex("eth[0-9]+(\\.[0-9]+)?")
+
+    /** USB tethering and gadget links (rndis0, usb0): a private address, never our access point. */
+    private val USB_LINK_NAME = Regex("(rndis|usb)[0-9]*")
 
     /**
      * The interface most likely to be our access point, or null if none qualifies. Must be up and
@@ -112,7 +120,7 @@ object SoftApNetworkPolicy {
     private fun isExcluded(name: String): Boolean =
         name.lowercase().let { lower ->
             EXCLUDED_PREFIXES.any { lower.startsWith(it) } || ETHERNET_NAME.matches(lower) ||
-                lower == "briotgw"
+                USB_LINK_NAME.matches(lower) || lower == "briotgw"
         }
 
     /** Lower is better; anything unrecognised sorts last but is still usable. */

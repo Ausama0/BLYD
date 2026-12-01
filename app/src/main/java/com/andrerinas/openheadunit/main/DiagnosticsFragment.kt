@@ -35,7 +35,7 @@ class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
         }
         view.findViewById<View>(R.id.choose_diagnostic_location).setOnClickListener { chooseLocation() }
     }
-    private fun fileName() = "DiAuto-report-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt"
+    private fun fileName() = "BLYD-report-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt"
     private fun chooseLocation() {
         runCatching { destination.launch(fileName()) }.onFailure {
             Toast.makeText(requireContext(), getString(R.string.diagnostic_file_picker_unavailable), Toast.LENGTH_LONG).show()
@@ -69,7 +69,7 @@ class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
             result.onSuccess { uri ->
                 MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
                     .setTitle(getString(R.string.diagnostic_report_saved))
-                    .setMessage(if (destination == null) "Downloads/DiAuto/$fileName" else getString(R.string.diagnostic_saved_to_your_selected_location))
+                    .setMessage(if (destination == null) "Downloads/BLYD/$fileName" else getString(R.string.diagnostic_saved_to_your_selected_location))
                     .setPositiveButton(R.string.share) { _, _ ->
                         runCatching {
                             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {

@@ -119,6 +119,12 @@ class SoftApCredentialsProvider(
      */
     @Volatile private var reportedConfigUnreadable = false
 
+    /** So the security the phone is told about is explained once per run, not once per publish. */
+    @Volatile private var reportedSecurityMode = false
+
+    /** The credential set whose BSSID source was last reported, so repeat publishes say it once. */
+    @Volatile private var lastBssidSourceReport: String? = null
+
     private val apStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!isRunning) return
@@ -163,6 +169,8 @@ class SoftApCredentialsProvider(
         triedAutoEnable = false
         reportedConfigUnreadable = false
         reportedBudgetExhausted = false
+        reportedSecurityMode = false
+        lastBssidSourceReport = null
         if (!isReceiverRegistered) {
             try {
                 // A system broadcast, so EXPORTED: NOT_EXPORTED silently never fires on API 34+.
@@ -195,6 +203,8 @@ class SoftApCredentialsProvider(
         triedAutoEnable = false
         reportedConfigUnreadable = false
         reportedBudgetExhausted = false
+        reportedSecurityMode = false
+        lastBssidSourceReport = null
         if (isReceiverRegistered) {
             // Reset even if unregister throws: a flag set in only one direction is how a
             // long-lived manager ends up unable to re-arm.
@@ -365,6 +375,9 @@ class SoftApCredentialsProvider(
             // one for the override if the access point is on an interface we did not recognise.
             if (!reportedNoInterface) {
                 reportedNoInterface = true
+                com.andrerinas.openheadunit.utils.WirelessStatus.report(
+                    com.andrerinas.openheadunit.utils.WirelessStatus.Problem.CAR_HOTSPOT_OFF
+                )
                 AppLog.i(
                     "SoftApCredentials: No interface looks like an access point; waiting for one. " +
                         "Present: " + candidates.filter { it.isUp && !it.isLoopback }
@@ -424,14 +437,25 @@ class SoftApCredentialsProvider(
             AppLog.i("SoftApCredentials: This device does not let apps read the hotspot state; proceeding without confirming the access point is up.")
         }
 
+        // Read in the order choose() used to evaluate them, and once, so the source reported below
+        // describes the same values the choice was made from.
+        val staticOverride = settings.staticBSSID
+        val shellMac = InterfaceMacReader.read(iface.name)
+        val hardwareAddress = hardwareAddressOf(iface.name)
+        // BYD masks MAC APIs but exposes the AP's MAC-derived IPv6 link-local address.
+        // Read only the already selected AP; never substitute the Wi-Fi client or P2P MAC.
+        val ipv6DerivedMac = P2pInterfaceBssid.read(iface.name)
         val bssid = SoftApBssidPolicy.choose(
-            staticOverride = settings.staticBSSID,
-            shellMac = InterfaceMacReader.read(iface.name),
-            hardwareAddress = hardwareAddressOf(iface.name),
-            // BYD masks MAC APIs but exposes the AP's MAC-derived IPv6 link-local address.
-            // Read only the already selected AP; never substitute the Wi-Fi client or P2P MAC.
-            ipv6DerivedMac = P2pInterfaceBssid.read(iface.name)
+            staticOverride = staticOverride,
+            shellMac = shellMac,
+            hardwareAddress = hardwareAddress,
+            ipv6DerivedMac = ipv6DerivedMac
         )
+        val bssidSource = SoftApBssidPolicy.describe(
+            SoftApBssidPolicy.sourceOf(staticOverride, shellMac, hardwareAddress, ipv6DerivedMac), iface.name
+        )
+        val staticConflict = SoftApBssidPolicy.staticMismatch(staticOverride, shellMac, hardwareAddress, ipv6DerivedMac)
+            ?.let { (source, live) -> SoftApBssidPolicy.describe(source, iface.name) to live }
         AppLog.i("SoftApCredentials: AP address resolution ${if (bssid.isEmpty()) "unavailable" else "ready"} on ${iface.name}")
         if (bssid.isEmpty()) {
             // Not fatal on this route — see NativeCredentialsPolicy. The handshake decides.
@@ -444,9 +468,55 @@ class SoftApCredentialsProvider(
                 SoftApCredentialsAttempt.NO_AP_YET
             } else {
                 AppLog.i("SoftApCredentials: SUCCESS - Providing credentials from ${iface.name}: SSID=$ssid, IP=$ip, BSSID=${bssid.ifEmpty { "<none>" }}")
+                reportPublished(ssid, bssid, iface.name, bssidSource, staticConflict)
+                com.andrerinas.openheadunit.utils.WirelessStatus.clear(
+                    com.andrerinas.openheadunit.utils.WirelessStatus.Problem.CAR_HOTSPOT_OFF
+                )
                 onCredentialsReady?.invoke(ssid, psk, ip, bssid)
                 SoftApCredentialsAttempt.PUBLISHED
             }
+        }
+    }
+
+    /**
+     * What a phone that never joins needs explained, said as the credentials go out. Worded without
+     * the network name and without the words the report filter drops a line for, so a report keeps
+     * them. Called with the lock held.
+     */
+    private fun reportPublished(
+        ssid: String,
+        bssid: String,
+        ifaceName: String,
+        bssidSource: String,
+        staticConflict: Pair<String, String>?
+    ) {
+        if (ssid.any { it.code !in 0x20..0x7e }) {
+            // Seen on BYD units: a hotspot with a Chinese name failed until it was renamed in English.
+            AppLog.w(
+                "SoftApCredentials: The hotspot name has characters outside plain ASCII. Some phones " +
+                    "cannot find a network with such a name. If the phone never joins, rename the car " +
+                    "hotspot with English letters and numbers only and enter the new name in Connection setup."
+            )
+        }
+        if (!reportedSecurityMode) {
+            reportedSecurityMode = true
+            // Fixed in the handshake, whatever the car hotspot actually uses.
+            AppLog.i(
+                "SoftApCredentials: The phone is told this hotspot uses WPA2 Personal security. A car " +
+                    "hotspot set to WPA3 only will refuse the phone; set it to WPA2 or WPA2/WPA3."
+            )
+        }
+        val key = "$ssid|$bssid|$ifaceName|$bssidSource"
+        if (key == lastBssidSourceReport) return
+        lastBssidSourceReport = key
+        AppLog.i("SoftApCredentials: BSSID source: $bssidSource")
+        staticConflict?.let { (liveSource, live) ->
+            AppLog.w(
+                "SoftApCredentials: BSSID from the static setting ($bssid) differs from the live " +
+                    "address ($live, $liveSource). The phone is sent the static one and will refuse " +
+                    "the join if it is wrong. Clear Static BSSID in Advanced settings unless it was " +
+                    "set on purpose."
+            )
         }
     }
 

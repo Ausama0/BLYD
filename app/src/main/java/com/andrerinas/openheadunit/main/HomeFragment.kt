@@ -24,6 +24,12 @@ import com.andrerinas.openheadunit.aap.WirelessScopePolicy
 import com.andrerinas.openheadunit.connection.CommManager
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.utils.WirelessPreflight
+import com.andrerinas.openheadunit.utils.WirelessStatus
+import com.andrerinas.openheadunit.utils.WirelessStatusText
+import android.widget.LinearLayout
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -44,6 +50,12 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, state: Bundle?) {
         view.findViewById<View>(R.id.wifi_button).setOnClickListener {
+            if (!app.commManager.isConnected) {
+                // Say up front what will stop wireless, instead of letting it fail in the log.
+                WirelessPreflight.run(requireContext()).firstOrNull()?.let {
+                    android.widget.Toast.makeText(requireContext(), WirelessStatusText.of(it), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
             if (app.commManager.isConnected) openProjection()
             else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -73,8 +85,73 @@ class HomeFragment : Fragment() {
                 }
             }
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { WirelessStatus.state.collect { renderChecklist(view, it) } }
+                // Cheap reads (permissions, switches); every few seconds so a fixed problem clears
+                // without leaving the screen.
+                while (isActive) {
+                    WirelessPreflight.run(requireContext())
+                    delay(3000)
+                }
+            }
+        }
         if (app.settings.autoStartOnBoot || app.settings.autoStartOnScreenOn) {
             ContextCompat.startForegroundService(requireContext(), Intent(requireContext(), AapService::class.java))
+        }
+    }
+
+    /** Draws the wireless checklist: one line per step, then the first problem and its fix. */
+    private fun renderChecklist(root: View, state: WirelessStatus.State) {
+        val box = root.findViewById<LinearLayout>(R.id.wireless_checklist) ?: return
+        val nativeMode = app.settings.wifiConnectionMode == 3
+        box.visibility = if (nativeMode) View.VISIBLE else View.GONE
+        if (!nativeMode) return
+        val ctx = requireContext()
+        val ok = ContextCompat.getColor(ctx, R.color.da_accent)
+        val muted = ContextCompat.getColor(ctx, R.color.da_muted)
+        val bad = ContextCompat.getColor(ctx, android.R.color.holo_orange_light)
+        val steps = root.findViewById<LinearLayout>(R.id.wireless_steps)
+        steps.removeAllViews()
+        for (step in WirelessStatus.Step.values()) {
+            val s = state.steps[step] ?: WirelessStatus.StepState.PENDING
+            steps.addView(TextView(ctx).apply {
+                val mark = when (s) {
+                    WirelessStatus.StepState.OK -> "✓"
+                    WirelessStatus.StepState.FAILED -> "✗"
+                    WirelessStatus.StepState.PENDING -> "•"
+                }
+                text = "$mark  ${getString(WirelessStatusText.of(step))}"
+                textSize = 15f
+                setPadding(0, 4, 0, 4)
+                setTextColor(when (s) {
+                    WirelessStatus.StepState.OK -> ok
+                    WirelessStatus.StepState.FAILED -> bad
+                    WirelessStatus.StepState.PENDING -> muted
+                })
+            })
+        }
+        val problemView = root.findViewById<TextView>(R.id.wireless_problem)
+        val fix = root.findViewById<MaterialButton>(R.id.wireless_fix)
+        val problem = state.problems.firstOrNull()
+        if (problem == null) {
+            val idle = state.steps.values.all { it == WirelessStatus.StepState.PENDING }
+            problemView.visibility = if (idle) View.VISIBLE else View.GONE
+            problemView.setText(R.string.wireless_checklist_all_clear)
+            problemView.setTextColor(muted)
+            fix.visibility = View.GONE
+            return
+        }
+        problemView.visibility = View.VISIBLE
+        problemView.setText(WirelessStatusText.of(problem))
+        problemView.setTextColor(bad)
+        val intent = WirelessStatusText.fixIntent(problem, ctx.packageName)
+        fix.visibility = if (intent != null) View.VISIBLE else View.GONE
+        fix.setOnClickListener {
+            if (intent == null) return@setOnClickListener
+            try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            }
         }
     }
 

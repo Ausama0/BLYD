@@ -545,6 +545,7 @@ class SettingsFragment : Fragment() {
 
         val oldWifiMode = settings.wifiConnectionMode
         val oldHelperStrategy = settings.helperConnectionStrategy
+        val oldNativeApTransport = settings.nativeApTransport
         val oldBluetoothManagerServiceName = settings.bluetoothManagerServiceName
         pendingWifiConnectionMode?.let { settings.wifiConnectionMode = it }
         pendingHelperConnectionStrategy?.let { settings.helperConnectionStrategy = it }
@@ -578,8 +579,11 @@ class SettingsFragment : Fragment() {
             )
         }
 
+        // A new Native AA route counts too: without the restart the service kept running the old
+        // one until something else re-armed it (ConnectionSetupFragment.selectMode does the same).
         if (oldWifiMode != settings.wifiConnectionMode ||
             oldHelperStrategy != settings.helperConnectionStrategy ||
+            (settings.wifiConnectionMode == 3 && oldNativeApTransport != settings.nativeApTransport) ||
             oldBluetoothManagerServiceName != settings.bluetoothManagerServiceName) {
             val intent = Intent(requireContext(), AapService::class.java).apply {
                 val mode = settings.wifiConnectionMode
@@ -899,17 +903,26 @@ class SettingsFragment : Fragment() {
             items.add(SettingItem.SegmentedButtonSettingEntry(
                 stableId = "nativeApTransport",
                 nameResId = R.string.native_ap_transport,
+                // The index is the stored value: 0 Wi-Fi Direct, 1 car hotspot, 2 app hotspot.
                 options = listOf(
                     getString(R.string.native_ap_transport_wifi_direct),
-                    getString(R.string.native_ap_transport_hotspot)
+                    getString(R.string.native_ap_transport_hotspot),
+                    getString(R.string.app_hotspot_option_short)
                 ),
-                selectedIndex = (pendingNativeApTransport ?: 0).takeIf { it in 0..1 } ?: 0,
+                selectedIndex = (pendingNativeApTransport ?: 0).takeIf { it in 0..2 } ?: 0,
                 onOptionSelected = { index ->
                     pendingNativeApTransport = index
                     checkChanges()
                     updateSettingsList()
                 }
             ))
+
+            if ((pendingNativeApTransport ?: 0) == 2) {
+                items.add(SettingItem.InfoBanner(
+                    stableId = "nativeApTransportAppHotspotHint",
+                    textResId = R.string.app_hotspot_settings_hint
+                ))
+            }
 
             if ((pendingNativeApTransport ?: 0) == 1) {
                 items.add(SettingItem.InfoBanner(

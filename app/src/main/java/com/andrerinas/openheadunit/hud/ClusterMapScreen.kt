@@ -307,7 +307,7 @@ internal class ClusterMapScreen(
                     current = screen
                     currentOwner = owner
                     AppLog.i("ClusterMap: shown as $owner window" +
-                        if (owner == Owner.SCREEN) " (closes when DiAuto's screen is hidden)" else "")
+                        if (owner == Owner.SCREEN) " (closes when BLYD's screen is hidden)" else "")
                     startMonitor(app)
                     clusterState?.let(::onClusterState)
                     return

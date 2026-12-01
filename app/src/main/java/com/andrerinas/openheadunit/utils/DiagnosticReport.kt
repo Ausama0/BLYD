@@ -47,7 +47,7 @@ object DiagnosticReport {
             } finally { process.destroy() }
         }
         return buildString {
-            appendLine("DiAuto ${context.packageManager.getPackageInfo(context.packageName, 0).versionName} · diagnostic report")
+            appendLine("BLYD ${context.packageManager.getPackageInfo(context.packageName, 0).versionName} · diagnostic report")
             appendLine("Android=${Build.VERSION.RELEASE}; API=${Build.VERSION.SDK_INT}")
             appendLine("Head unit: ${Build.MANUFACTURER} ${Build.MODEL}; board=${Build.BOARD}; build=${Build.DISPLAY}")
             appendLine("Wireless mode=${settings.wifiConnectionMode}; native transport=${settings.nativeApTransport}")
@@ -56,6 +56,14 @@ object DiagnosticReport {
             appendLine("Logging level=${settings.exporterLogLevel}; source=${settings.logSource}")
             appendLine("Bluetooth settings open with: ${bluetoothSettingsTarget(context)}")
             appendLine("Saved credentials, network addresses and protocol payloads are omitted.")
+            appendLine("--- Wireless setup at report time ---")
+            WirelessSetupProbe.report(context, settings).forEach { appendLine(it) }
+            // The home screen checklist as it stood, so a report and a photo of the screen agree.
+            runCatching { WirelessPreflight.run(context) }
+            val checklist = WirelessStatus.state.value
+            appendLine("--- Wireless checklist at report time ---")
+            appendLine("Steps: " + WirelessStatus.Step.values().joinToString { "${it.name.lowercase()}=${checklist.steps[it]?.name?.lowercase()}" })
+            appendLine("Problems: " + checklist.problems.joinToString { it.name.lowercase() }.ifEmpty { "none" })
             appendLine("--- Hotspot and network interfaces at report time (read-only) ---")
             HotspotNetworkProbe.report(context).forEach { appendLine(it) }
             appendLine("--- Recent app logs (up to 6000 lines) ---")

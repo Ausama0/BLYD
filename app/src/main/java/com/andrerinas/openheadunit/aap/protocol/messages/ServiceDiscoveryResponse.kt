@@ -5,11 +5,14 @@ import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.aap.AapMessage
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.aap.KeyCode
+import com.andrerinas.openheadunit.aap.LocalHotspotPolicy
+import com.andrerinas.openheadunit.aap.NativeTransport
 import com.andrerinas.openheadunit.aap.protocol.AudioConfigs
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.aap.protocol.proto.Control
 import com.andrerinas.openheadunit.aap.protocol.proto.Media
 import com.andrerinas.openheadunit.aap.protocol.proto.Sensors
+import com.andrerinas.openheadunit.connection.LocalHotspotCredentialsProvider
 import com.andrerinas.openheadunit.decoder.VideoDecoder
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
@@ -21,6 +24,23 @@ class ServiceDiscoveryResponse(private val context: Context)
     companion object {
         private fun makeProto(context: Context): Message {
             val settings = App.provide(context).settings
+            // The app hotspot on 2.4 GHz (or a band it could not read) cannot carry a full-rate
+            // stream: ask for at most 720p and 30 fps, as upstream Open Headunit does. Decided
+            // before the resolution is chosen so the touch mapping and margins follow it. USB and
+            // every other wireless route are left exactly as they were.
+            val appHotspotBand = LocalHotspotCredentialsProvider.servingBand
+            val appHotspotCap = LocalHotspotPolicy.capsVideo(
+                wirelessSession = App.provide(context).commManager.isWirelessSession,
+                appHotspotRoute = settings.wifiConnectionMode == 3 &&
+                    NativeTransport.fromSetting(settings.nativeApTransport) == NativeTransport.LOCAL_HOTSPOT,
+                band = appHotspotBand,
+            )
+            HeadUnitScreenConfig.setLinkCeiling(if (appHotspotCap) LocalHotspotPolicy.CAPPED_RESOLUTION else null)
+            val frameRateToRequest = LocalHotspotPolicy.cappedFrameRate(settings.fpsLimit, appHotspotCap)
+            if (appHotspotCap) {
+                AppLog.i("[ServiceDiscovery] App hotspot on ${appHotspotBand?.label ?: "an unknown band"}: asking for at most " +
+                    "${LocalHotspotPolicy.CAPPED_RESOLUTION.resName} and ${LocalHotspotPolicy.CAPPED_FRAME_RATE} fps")
+            }
             // Initialize HeadUnitScreenConfig with actual physical screen dimensions
             HeadUnitScreenConfig.init(context, context.resources.displayMetrics, settings)
             // What is read from it below is what the phone will stream until the session ends.
@@ -102,12 +122,12 @@ class ServiceDiscoveryResponse(private val context: Context)
                     mediaSinkServiceBuilder.availableWhileInCall = true
 
                     AppLog.i("[ServiceDiscovery] NegotiatedResolution is: ${HeadUnitScreenConfig.getNegotiatedWidth()}x${HeadUnitScreenConfig.getNegotiatedHeight()}")
-                    logNegotiatedCodecCapability(effectiveCodec, settings)
+                    logNegotiatedCodecCapability(effectiveCodec, frameRateToRequest)
                     AppLog.i("[ServiceDiscovery] Margins are: ${phoneWidthMargin}x${phoneHeightMargin}")
 
                     mediaSinkServiceBuilder.addVideoConfigs(Control.Service.MediaSinkService.VideoConfiguration.newBuilder().apply {
                         codecResolution = negotiatedResolution
-                        frameRate = when (settings.fpsLimit) {
+                        frameRate = when (frameRateToRequest) {
                             30 -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._30
                             else -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._60
                         }
@@ -275,7 +295,7 @@ class ServiceDiscoveryResponse(private val context: Context)
          *
          * A WARN here from a unit that reports artifacts is what would justify revisiting the rule.
          */
-        private fun logNegotiatedCodecCapability(codec: Media.MediaCodecType, settings: com.andrerinas.openheadunit.utils.Settings) {
+        private fun logNegotiatedCodecCapability(codec: Media.MediaCodecType, frameRate: Int) {
             val mime = when (codec) {
                 Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265 -> VideoDecoder.CodecType.H265.mimeType
                 Media.MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP -> VideoDecoder.CodecType.H264.mimeType
@@ -285,7 +305,7 @@ class ServiceDiscoveryResponse(private val context: Context)
             val height = HeadUnitScreenConfig.getNegotiatedHeight()
             if (width <= 0 || height <= 0) return
             val capability = com.andrerinas.openheadunit.decoder.DecoderCapabilityReport
-                .query(mime, width, height, settings.fpsLimit)
+                .query(mime, width, height, frameRate)
             if (capability == null) {
                 AppLog.i("[ServiceDiscovery] No decoder capability available for $mime at ${width}x$height")
                 return

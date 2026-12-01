@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app hotspot route (Settings.nativeApTransport 2, LocalHotspotCredentialsProvider). -->
+<resources>
+    <string name="app_hotspot_option">Punto de acceso de la app (experimental)</string>
+    <string name="app_hotspot_option_short">Punto de acceso de la app</string>
+    <string name="app_hotspot_hint">BLYD crea su propia red Wi-Fi privada. Úsala cuando el punto de acceso del coche esté bloqueado y Wi-Fi Direct no se conecte. Mantén BLYD abierto mientras se conecta.</string>
+    <string name="app_hotspot_settings_hint">Experimental. BLYD crea su propia red Wi-Fi privada. Úsala cuando el punto de acceso del coche esté bloqueado y Wi-Fi Direct no se conecte. Mantén BLYD abierto en pantalla mientras se conecta. Si la red funciona a 2,4 GHz, la imagen se limita a 720p a 30 fps.</string>
+    <string name="app_hotspot_instructions">Permite Ubicación y Dispositivos cercanos cuando se solicite, y mantén la ubicación activada. Mantén BLYD abierto en pantalla mientras el teléfono se conecta: Android puede negarse a iniciar el punto de acceso si BLYD está en segundo plano. Si la red funciona a 2,4 GHz, la imagen se limita a 720p a 30 fps.</string>
+    <string name="app_hotspot_toast_needs_android_8">El punto de acceso de BLYD requiere Android 8 o posterior. Elige Wi-Fi Direct en su lugar.</string>
+    <string name="app_hotspot_toast_permission">El punto de acceso de BLYD necesita los permisos de Ubicación y Dispositivos cercanos, y la ubicación activada.</string>
+    <string name="app_hotspot_toast_blocked">Este coche bloquea los puntos de acceso, incluido el de BLYD. Elige Wi-Fi Direct en su lugar.</string>
+    <string name="app_hotspot_toast_unsupported">En este coche, el punto de acceso de BLYD usa un tipo de seguridad que no se puede comunicar a Android Auto. Elige Wi-Fi Direct en su lugar.</string>
+    <string name="app_hotspot_toast_gave_up">No se pudo iniciar el punto de acceso de BLYD. Mantén BLYD abierto y pulsa Conectar para volver a intentarlo, o elige Wi-Fi Direct.</string>
+</resources>

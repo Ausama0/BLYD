@@ -27,6 +27,7 @@ import com.andrerinas.openheadunit.aap.P2pChannelPolicy
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.utils.WirelessStatus
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -59,6 +60,30 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         private const val NATIVE_JOIN_TIMEOUT_MS = 60000L
         private const val MAX_NATIVE_JOIN_RECREATES = 4
         private const val NATIVE_FORCE_STANDARD_AFTER = 2
+        private const val BSSID_SOURCE_STATIC = "static setting"
+
+        /**
+         * Set when a 5 GHz group request was accepted (createGroup onSuccess) and then no group ever
+         * appeared - a driver that will not open the channel says yes and does nothing. Process-wide
+         * like [bandRequestRejected] and deliberately not cleared by startNativeAaQuietHost(): every
+         * start used to ask for 5 GHz again and wait on a group that never came.
+         */
+        @Volatile private var bandRequestNeverFormed: String? = null
+
+        /** A create with no group and no answer for this long no longer counts as in progress. */
+        private const val CREATE_PENDING_EXPIRY_MS = 20_000L
+        /** How long an accepted create may take to produce a group before it is given up on. */
+        private const val GROUP_FORMATION_TIMEOUT_MS = 10_000L
+        /** removeGroup returns before the group is gone; how often and how long to look for that. */
+        private const val REMOVAL_POLL_MS = 300L
+        private const val REMOVAL_WAIT_CAP_MS = 5_000L
+        /** After another app's group was found, look again at most this often. */
+        private const val FOREIGN_RETRY_INTERVAL_MS = 30_000L
+
+        /** Stable network name and key, kept across drives so the phone rejoins a known network. */
+        private const val IDENTITY_PREFS = "wifi_direct_identity"
+        private const val IDENTITY_NAME = "network_name"
+        private const val IDENTITY_KEY = "network_key"
     }
 
     @Volatile private var manager: WifiP2pManager? = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
@@ -71,7 +96,70 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     private var tightBurstCount = 0
     private val burstGapMs = 800L
     private val burstTriggerCount = 5
-    @Volatile private var isGroupCreatingOrCreated = false
+
+    /** Our own group is up: it formed and [onGroupInfoAvailable] took it as the current one. */
+    @Volatile private var ownGroupUp = false
+
+    /** elapsedRealtime() of the latest create attempt still waiting for its group, 0 when none. */
+    @Volatile private var groupCreatingSince = 0L
+
+    /**
+     * Kept as a boolean for its many readers, but no longer a latch. It used to be set by a create and
+     * cleared only by a result or a broadcast, so an accepted create whose group never formed left it
+     * true for good and every later start returned at its guard. Now a create counts as pending for
+     * [CREATE_PENDING_EXPIRY_MS] after its last attempt, and only a group that actually formed holds
+     * it true beyond that.
+     */
+    private var isGroupCreatingOrCreated: Boolean
+        get() = ownGroupUp || createPending()
+        set(value) {
+            if (value) {
+                groupCreatingSince = SystemClock.elapsedRealtime()
+            } else {
+                groupCreatingSince = 0L
+                ownGroupUp = false
+            }
+        }
+
+    private fun createPending(): Boolean {
+        val since = groupCreatingSince
+        return since != 0L && SystemClock.elapsedRealtime() - since < CREATE_PENDING_EXPIRY_MS
+    }
+
+    /**
+     * elapsedRealtime() when we asked for our group to go and have not yet seen it gone, 0 when
+     * nothing is being removed. While set, a group of ours on the radio is the one leaving: it is not
+     * handed to a phone, not band-checked, and its CONNECTION_CHANGED is not an outside removal.
+     */
+    private var ownRemovalStartedAt = 0L
+
+    private fun ownRemovalPending(): Boolean {
+        val since = ownRemovalStartedAt
+        return since != 0L && SystemClock.elapsedRealtime() - since < REMOVAL_WAIT_CAP_MS + 1000L
+    }
+
+    /** Bumped on each createGroup call; identifies the group a 5 GHz band retry was started for. */
+    private var createAttemptSerial = 0
+    private var bandRetryForAttempt = -1
+
+    /** Bumped to disarm a pending formation timeout; see [armFormationTimeout]. */
+    private var formationCheck = 0
+    /** One more standard create after a standard group was accepted and never formed, per start. */
+    private var standardFormationRetried = false
+
+    /** Repairs after our group was removed by someone else; see [P2pGroupRepair]. */
+    private var externalRepairAttempts = 0
+    private var externalRepairCheck = 0
+    private var ownGroupUpAt = 0L
+    private var ownGroupHadClient = false
+
+    /** True after [foreignGroupDetected] stopped the session, until a start or a user stop. */
+    private var stoppedByForeign = false
+    private var lastForeignAttemptAt = 0L
+    /** The "in use by another app" toast is shown once per run of detections, not every retry. */
+    private var foreignToastShown = false
+    private var foreignWaitLogged = false
+    private var lastRemovalInProgressLog: String? = null
     // Guards against two concurrent checkGroupAndCreate() runs racing on the same teardown
     // (makeVisible() can be invoked twice back to back for one UI action). Cleared by a
     // bounded safety timeout in case a call site misses its own reset.
@@ -130,6 +218,9 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     private val sessionOwnership = P2pSessionOwnership(ownershipPrefs.getString("network_name", null))
     private val generation get() = sessionOwnership.generation
 
+    /** This unit's own Wi-Fi Direct name and network key; see [stableNetworkName]. */
+    private val identityPrefs = context.getSharedPreferences(IDENTITY_PREFS, Context.MODE_PRIVATE)
+
     /** One token per checkGroupAndCreate run, so a stale safety timer cannot clear a later run's guard. */
     private var checkGroupAndCreateToken = 0
 
@@ -173,6 +264,9 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     private var lastUnfriendlyChannelSsid: String? = null
     private var lastCoexistenceSsid: String? = null
     private var lastNativeGroupStatusMessage: String? = null
+
+    /** The credential set whose BSSID source was last reported, so repeat deliveries say it once. */
+    private var lastBssidSourceReport: String? = null
 
     // Native AA join recovery state. The watchdog fires if the phone never joins our quiet-host
     // group; nativeRecreateCount bounds how many times we recreate before giving up.
@@ -267,6 +361,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     AppLog.i("WifiDirectManager: WIFI_P2P_STATE_CHANGED_ACTION state=$state")
                     sessionOwnership.setEnabled(state == WifiP2pManager.WIFI_P2P_STATE_ENABLED)
                     if (state == WifiP2pManager.WIFI_P2P_STATE_ENABLED) {
+                        WirelessStatus.clear(WirelessStatus.Problem.WIFI_DIRECT_UNAVAILABLE)
                         val appSettings = com.andrerinas.openheadunit.App.provide(context).settings
                         val commManager = com.andrerinas.openheadunit.App.provide(context).commManager
                         val isConnectingOrConnected = commManager.isConnected ||
@@ -288,10 +383,16 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         checkGroupAndCreateInFlight = false
                         isGroupOwner = false
                         isGroupCreatingOrCreated = false
+                        ownRemovalStartedAt = 0L
                         isConnected = false
                         isClientConnected = false
                         cancelNativeJoinWatchdog()
                         nativeRecreateCount = 0
+                        // Only while a Wi-Fi Direct route is wanted: the receiver is live from init,
+                        // and a hotspot route turning P2P off is not a problem for it.
+                        if (sessionOwnership.requested) {
+                            WirelessStatus.report(WirelessStatus.Problem.WIFI_DIRECT_UNAVAILABLE)
+                        }
                     }
                 }
 
@@ -327,11 +428,20 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         manager?.requestConnectionInfo(channel, this@WifiDirectManager)
                         AapService.scanningState.value = false
                     } else {
+                        // Read before the resets below: was a group of ours up until now?
+                        val lostOwnGroup = ownGroupUp
+                        val hadClient = isClientConnected || ownGroupHadClient
                         isConnected = false
                         isClientConnected = false
                         lastNativeGroupStatusMessage = null
-                        isGroupCreatingOrCreated = false
+                        // Only the "created" half. Our own recreate lands here too, between the
+                        // removal and the new create, and clearing the pending create here let a
+                        // credential refresh start a second creation chain alongside it.
+                        ownGroupUp = false
                         cancelNativeJoinWatchdog()
+                        if (lostOwnGroup && !ownRemovalPending() && !createPending()) {
+                            onOwnGroupRemovedElsewhere(hadClient)
+                        }
                     }
                 }
             }
@@ -399,6 +509,8 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             val mgr = manager
             val ch = channel
             if (mgr != null && ch != null) {
+                // A replacement is on its way, so the removal below is not an empty radio.
+                isGroupCreatingOrCreated = true
                 removeOwnedGroup(mgr, ch, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() { createNewGroup(0) }
                     override fun onFailure(reason: Int) {
@@ -482,6 +594,22 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 foreignGroupDetected()
                 return
             }
+            if (ownRemovalPending() || !sessionOwnership.isCurrent(group.networkName)) {
+                if (!ownRemovalPending() && !createPending() && isNativeAaMode()) {
+                    // Nothing of ours is being removed or created, so this leftover is the only
+                    // group there is. Ignoring it would leave a phone with nothing, for good.
+                    AppLog.i("WifiDirectManager: An earlier group of ours is still up with nothing replacing it; using it as the current group. SSID=${group.networkName}")
+                    sessionOwnership.expect(group.networkName)
+                } else {
+                    // Ours, but on its way out: removeGroup returns before the group is gone, and a
+                    // query in that window still sees it. Handing it out sends the phone to a
+                    // network about to vanish; band-retrying it starts a second creation chain.
+                    logRemovalInProgress(group.networkName)
+                    return
+                }
+            }
+            // A group of ours formed, so the formation timeout has nothing left to catch.
+            formationCheck++
             isGroupOwner = true
             isConnected = true
             ownershipPrefs.edit().putString("network_name", group.networkName).apply()
@@ -557,6 +685,10 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             } else {
                 appSettings.staticBSSID
             }
+            // Where bssid came from, reported with the delivery below. Only reported: every branch
+            // that sets it also sets this, and nothing reads it to decide the value.
+            var bssidSource = if (isBssidSet) BSSID_SOURCE_STATIC
+                else "hardware address of ${iface ?: "the first p2p/wlan/ap interface"}"
             if (isBssidSet) {
                 AppLog.i("WifiDirectManager: Initial BSSID from App settings: $bssid")
             } else {
@@ -573,6 +705,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 P2pInterfaceBssid.read(iface)?.let {
                     bssid = it
                     bssidFromInterface = true
+                    bssidSource = "derived from $iface IPv6"
                     AppLog.i("WifiDirectManager: Resolved active group BSSID from interface IPv6 on $iface")
                 }
             }
@@ -585,11 +718,13 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 if (!lastKnownBssid.isNullOrEmpty() && lastKnownBssid != "00:00:00:00:00:00" && lastKnownBssid != "02:00:00:00:00:00") {
                     AppLog.i("WifiDirectManager: Fallback 1 - Using lastKnownBssid: $lastKnownBssid")
                     bssid = lastKnownBssid!!
+                    bssidSource = "last known"
                 }
                 // Fallback 2: Use captured localDeviceAddress
                 else if (!localDeviceAddress.isNullOrEmpty() && localDeviceAddress != "00:00:00:00:00:00" && localDeviceAddress != "02:00:00:00:00:00") {
                     AppLog.i("WifiDirectManager: Fallback 2 - Using localDeviceAddress: $localDeviceAddress")
                     bssid = localDeviceAddress!!
+                    bssidSource = "P2P device address"
                 }
                 // Fallback 3: Use group.owner.deviceAddress
                 else {
@@ -598,12 +733,14 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     if (!ownerAddr.isNullOrEmpty() && ownerAddr != "00:00:00:00:00:00" && ownerAddr != "02:00:00:00:00:00") {
                         AppLog.i("WifiDirectManager: Fallback 3 - Selected group.owner.deviceAddress: $ownerAddr")
                         bssid = ownerAddr
+                        bssidSource = "group owner device address"
                     } else {
                         AppLog.i("WifiDirectManager: Fallback 4 - Attempting shell/sysfs for $iface...")
                         val shellMac = getMacFromShell(iface)
                         if (shellMac != null) {
                             AppLog.i("WifiDirectManager: Fallback 4 - Selected shell/sysfs MAC: $shellMac")
                             bssid = shellMac
+                            bssidSource = "shell/sysfs read of ${iface ?: "the P2P interface"}"
                         } else {
                             // Fallback 5: Try Settings.Secure (Samsung/Pixel trick)
                             var resolved = false
@@ -612,6 +749,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                                 if (!secureMac.isNullOrEmpty() && secureMac != "00:00:00:00:00:00" && secureMac != "02:00:00:00:00:00") {
                                     AppLog.i("WifiDirectManager: Fallback 5 - Selected MAC from Settings.Secure: $secureMac")
                                     bssid = secureMac
+                                    bssidSource = "Settings.Secure wifi_p2p_device_address"
                                     resolved = true
                                 }
                             } catch (e: Exception) {
@@ -627,8 +765,10 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                                 if (reflectedMac != null) {
                                     AppLog.i("WifiDirectManager: Fallback 6 - Selected MAC via reflection: $reflectedMac")
                                     bssid = reflectedMac
+                                    bssidSource = "hidden group fields (reflection)"
                                 } else {
                                     AppLog.w("WifiDirectManager: All fallbacks failed! BSSID is still zeroed.")
+                                    bssidSource = "none (still masked)"
                                 }
                             }
                         }
@@ -671,6 +811,11 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 if (frequency > 4000) {
                     native5GhzBandMismatchRetries = 0
                 } else if (shouldRetryNativeGroupFor5Ghz(frequency)) {
+                    // One retry per group. This runs three or four times for one group, and each
+                    // used to start its own remove-and-create chain. Keyed on the create attempt
+                    // rather than the SSID, because the SSID is now the same for every group.
+                    if (bandRetryForAttempt == createAttemptSerial) return
+                    bandRetryForAttempt = createAttemptSerial
                     native5GhzBandMismatchRetries++
                     AppLog.w("WifiDirectManager: Native AA group was requested as 5GHz but came up on $frequency MHz ($band). Recreating 5GHz group (mismatch retry $native5GhzBandMismatchRetries/$MAX_NATIVE_5GHZ_BAND_MISMATCH_RETRIES).")
                     showToast("Native AA WiFi Direct started on $band. Retrying 5GHz...")
@@ -678,6 +823,8 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     return
                 }
             }
+
+            if (isOwner) markOwnGroupUp()
 
             if (isOwner) {
                 logStationCoexistence(ssid, frequency)
@@ -717,6 +864,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         var groupIface = iface
                         var ip = getWifiDirectIp(groupIface)
                         var deliveryBssid = bssid
+                        var deliverySource = bssidSource
                         var fromInterface = bssidFromInterface
                         var retries = 0
                         val resolutionStarted = android.os.SystemClock.elapsedRealtime()
@@ -744,6 +892,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                                         AppLog.i("WifiDirectManager: Resolved active group BSSID from interface IPv6 on $groupIface after IP setup: $it (was $deliveryBssid)")
                                     }
                                     deliveryBssid = it
+                                    deliverySource = "derived from $groupIface IPv6"
                                     fromInterface = true
                                     handler.post { if (deliveryEpoch == credentialsEpoch) lastKnownBssid = it }
                                 }
@@ -773,6 +922,16 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
 
                         // For Native AA, we almost always expect 192.168.49.1 if we are GO
                         val finalIp = ip ?: (if (isOwner) "192.168.49.1" else null)
+                        // False when finalIp is the assumed address above, not one read off the interface.
+                        val ipFromInterface = ip != null
+                        val waitedSeconds = retries
+                        val ifaceLabel = groupIface ?: "(unnamed)"
+                        // Read only to compare: a static setting still wins, as before. It is the one
+                        // BSSID nothing else checks, and a wrong one is a join the phone refuses.
+                        val staticConflict = if (isBssidSet && isOwner && deliverySource == BSSID_SOURCE_STATIC &&
+                            deliveryEpoch == credentialsEpoch) {
+                            liveGroupBssid(groupIface)?.takeIf { (_, live) -> !sameMac(live, deliveryBssid) }
+                        } else null
                         if (deliveryEpoch != credentialsEpoch) {
                             AppLog.i(
                                 "WifiDirectManager: not delivering credentials for $ssid - that group was " +
@@ -783,9 +942,23 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                             // Deliver on the main handler alongside P2P callbacks, checking the
                             // epoch again in case the group changed while delivery was queued.
                             val readyBssid = deliveryBssid!!
+                            val readySource = deliverySource
                             handler.post {
                                 if (deliveryEpoch == credentialsEpoch) {
-                                    AppLog.i("WifiDirectManager: SUCCESS - Providing credentials to listener. SSID=$ssid, IP=$finalIp, BSSID=$readyBssid")
+                                    if (ipFromInterface) {
+                                        AppLog.i("WifiDirectManager: SUCCESS - Providing credentials to listener. SSID=$ssid, IP=$finalIp, BSSID=$readyBssid")
+                                    } else {
+                                        // Still delivered, as before: the phone may yet get an address.
+                                        // Not called SUCCESS, because nothing confirmed this one.
+                                        AppLog.w(
+                                            "WifiDirectManager: the group interface $ifaceLabel never got an IPv4 " +
+                                                "address in ${waitedSeconds}s, so the phone is given the assumed " +
+                                                "group-owner address $finalIp. It may join and then hang on " +
+                                                "\"Obtaining IP address\"."
+                                        )
+                                        AppLog.i("WifiDirectManager: Providing credentials to listener with the fallback IP. SSID=$ssid, IP=$finalIp, BSSID=$readyBssid")
+                                    }
+                                    reportBssidSource(ssid, readyBssid, readySource, staticConflict)
                                     onCredentialsReady?.invoke(ssid, psk, finalIp, readyBssid)
                                 }
                             }
@@ -874,6 +1047,53 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         } catch (e: Exception) {}
         return null
     }
+
+    /**
+     * Says once per delivered credential set where its BSSID came from. The phone joins with a
+     * WifiNetworkSpecifier that must match the BSSID exactly, and the log otherwise shows a value
+     * without saying whether it was read from this group, remembered from another one, or typed.
+     * Called on the main handler only.
+     */
+    private fun reportBssidSource(
+        ssid: String,
+        bssid: String,
+        source: String,
+        staticConflict: Pair<String, String>?
+    ) {
+        val key = "$ssid|$bssid|$source"
+        if (key == lastBssidSourceReport) return
+        lastBssidSourceReport = key
+        AppLog.i("WifiDirectManager: BSSID source: $source")
+        staticConflict?.let { (liveSource, live) ->
+            AppLog.w(
+                "WifiDirectManager: BSSID from the static setting ($bssid) differs from the live " +
+                    "address ($live, $liveSource). The phone is sent the static one and will refuse the " +
+                    "join if it is wrong. Clear Static BSSID in Advanced settings unless it was " +
+                    "set on purpose."
+            )
+        }
+    }
+
+    /**
+     * What the group interface itself says its address is, with where that came from, for
+     * comparing against the static setting. Never used as the BSSID. A quiet read: unlike
+     * [getWifiDirectMac] it logs nothing and looks only at [iface].
+     */
+    private fun liveGroupBssid(iface: String?): Pair<String, String>? {
+        if (iface.isNullOrEmpty()) return null
+        P2pInterfaceBssid.read(iface)?.let { return "derived from $iface IPv6" to it }
+        return try {
+            java.net.NetworkInterface.getByName(iface)?.hardwareAddress
+                ?.joinToString(":") { String.format(java.util.Locale.ROOT, "%02X", it) }
+                ?.takeIf { it != "00:00:00:00:00:00" && it != "02:00:00:00:00:00" }
+                ?.let { "hardware address of $iface" to it }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun sameMac(a: String?, b: String?): Boolean =
+        a?.trim()?.replace('-', ':')?.uppercase() == b?.trim()?.replace('-', ':')?.uppercase()
 
     private fun getWifiDirectMac(ifaceName: String?): String {
         AppLog.d("WifiDirectManager: getWifiDirectMac for interface: ${ifaceName ?: "any"}")
@@ -1048,6 +1268,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         lastKnownBssid = null
 
         sessionOwnership.expectSystemName()
+        beginCreateAttempt()
         mgr.createGroup(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 if (!sessionOwnership.created(gen)) return
@@ -1065,7 +1286,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     postSessionDelayed({ createNewGroup(retryCount + 1) }, 2000L)
                 } else {
                     AppLog.e("WifiDirectManager: createGroup failed: $reason")
-                    isGroupCreatingOrCreated = false
+                    groupCreationFailedCompletely()
                 }
             }
         })
@@ -1149,6 +1370,10 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     fun refreshNativeAaCredentials() {
         val gen = generation
         handler.post {
+            if (stoppedByForeign && !sessionOwnership.requested) {
+                retryAfterForeignGroup()
+                return@post
+            }
             if (supersededByStop(gen, "credential refresh")) return@post
             val mgr = manager
             val ch = channel
@@ -1165,11 +1390,38 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         }
     }
 
+    /**
+     * After another app's group stopped the session, a phone asking for details is the moment to look
+     * again - nothing else ever did, so one CarPlay session ended Wi-Fi Direct until the next re-init.
+     * At most once per [FOREIGN_RETRY_INTERVAL_MS]. The start only queries the radio and removes
+     * nothing that is not ours, so the other app's group is never touched.
+     */
+    private fun retryAfterForeignGroup() {
+        if (!isNativeAaMode()) return
+        val since = SystemClock.elapsedRealtime() - lastForeignAttemptAt
+        if (lastForeignAttemptAt != 0L && since < FOREIGN_RETRY_INTERVAL_MS) {
+            if (!foreignWaitLogged) {
+                foreignWaitLogged = true
+                AppLog.i("WifiDirectManager: Another app held Wi-Fi Direct ${since / 1000}s ago; looking again in ${(FOREIGN_RETRY_INTERVAL_MS - since) / 1000}s at the earliest.")
+            }
+            return
+        }
+        AppLog.i("WifiDirectManager: A phone wants Wi-Fi Direct details and another app held the radio; checking whether it has let go. Its group is only looked at, never removed.")
+        startNativeAaQuietHost()
+    }
+
     @SuppressLint("MissingPermission")
     fun startNativeAaQuietHost() {
         sessionOwnership.start()
+        stoppedByForeign = false
         registerReceiverIfNeeded()
-        if (!sessionOwnership.enabled || isGroupCreatingOrCreated) return
+        if (!sessionOwnership.enabled) {
+            // The receiver only reports this while a route is wanted, and it may have heard the
+            // radio go off before anything wanted one.
+            WirelessStatus.report(WirelessStatus.Problem.WIFI_DIRECT_UNAVAILABLE)
+            return
+        }
+        if (isGroupCreatingOrCreated) return
         isGroupCreatingOrCreated = true
         var mgr = manager
         var ch = channel
@@ -1232,6 +1484,10 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         lastFrequencyUnreadableSsid = null
         nativeJoinWatchdogSsid = null
         nativeRecreateCount = 0
+        standardFormationRetried = false
+        bandRetryForAttempt = -1
+        // Not reset here: bandRequestNeverFormed (process-wide, so each start stops asking for a
+        // band this unit never delivered) and externalRepairAttempts (repairs come through here).
         cancelNativeJoinWatchdog()
         recreateNativeGroup(forceStandard = false)
     }
@@ -1260,6 +1516,11 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !force24) {
             bandRequestRejected?.let { rejected ->
                 AppLog.i("WifiDirectManager: Skipping the $bandLabel band request: this device rejected it earlier in this run ($rejected). Using standard createGroup.")
+                standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
+                return
+            }
+            bandRequestNeverFormed?.let { neverFormed ->
+                AppLog.i("WifiDirectManager: Skipping the $bandLabel band request: earlier in this run it was $neverFormed. Using standard createGroup.")
                 standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
                 return
             }
@@ -1297,11 +1558,22 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 // only exists from Android 11, and calling it on Android 10 throws NoSuchMethodError
                 // after the builder (Android 10 API) has already succeeded. That made every 5 GHz
                 // request on Android 10 head units fall back to a 2.4 GHz standard group.
-                val networkName = generateP2pNetworkName()
-                val config = builder
-                    .setNetworkName(networkName)
-                    .setPassphrase(generateP2pPassphrase())
-                    .build()
+                //
+                // The same name and network key on every drive, as a factory head unit does, so a
+                // phone that joined once rejoins it as a known network instead of a new one each
+                // time. Made once and kept; made again only when this unit's builder refuses the
+                // saved pair. A second refusal is the builder's, not the pair's, and goes to the
+                // catch below as before.
+                var networkName = stableNetworkName()
+                try {
+                    builder.setNetworkName(networkName).setPassphrase(stableNetworkKey())
+                } catch (e: IllegalArgumentException) {
+                    AppLog.w("WifiDirectManager: This unit refused the saved Wi-Fi Direct name or network key (${e.javaClass.simpleName}); making a new pair and keeping that instead.")
+                    forgetStableIdentity()
+                    networkName = stableNetworkName()
+                    builder.setNetworkName(networkName).setPassphrase(stableNetworkKey())
+                }
+                val config = builder.build()
 
                 // Recorded here and not before the gate: this is the only branch that asks for a
                 // band, so it is the only one whose answer can be mismatched. Below Q the request
@@ -1310,6 +1582,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 AppLog.i("WifiDirectManager: Requesting Native AA P2P group on $bandLabel band.${if (force24) " Forced by debug setting." else ""}")
                 sessionOwnership.expect(networkName)
                 ownershipPrefs.edit().putString("network_name", networkName).apply()
+                beginCreateAttempt()
                 mgr.createGroup(ch, config, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
                         if (!sessionOwnership.created(gen)) return
@@ -1317,6 +1590,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         nativeGroupCreationMode =
                             if (force24) NATIVE_GROUP_MODE_24GHZ_FORCED else NATIVE_GROUP_MODE_5GHZ_REQUESTED
                         isGroupOwner = true
+                        armFormationTimeout(bandRequest = !force24)
                         postSessionDelayed({
                             mgr.requestConnectionInfo(ch, this@WifiDirectManager)
                             mgr.requestGroupInfo(ch, this@WifiDirectManager)
@@ -1393,17 +1667,43 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     }
 
     private fun generateP2pNetworkName(): String {
-        val suffix = AapService.wifiDirectName.value
-            ?.filter { it.isLetterOrDigit() }
-            ?.take(20)
-            ?.ifEmpty { null } ?: "HeadUnit"
         val code = (('A'..'Z') + ('0'..'9')).let { pool -> "${pool.random()}${pool.random()}" }
-        return "DIRECT-$code-$suffix"
+        return P2pNetworkName.build(code, AapService.wifiDirectName.value)
     }
 
     private fun generateP2pPassphrase(): String {
         val pool = ('A'..'Z') + ('a'..'z') + ('0'..'9')
         return (1..12).map { pool.random() }.joinToString("")
+    }
+
+    /**
+     * This unit's own DIRECT-xy-… name: made once by [P2pNetworkName.build] and then reused on every
+     * drive, as a factory head unit does. A new name per group made the phone treat each drive (and
+     * each recreate) as a network it had never seen. Kept in its own preferences file, not Settings.
+     */
+    private fun stableNetworkName(): String {
+        identityPrefs.getString(IDENTITY_NAME, null)
+            ?.takeIf { P2pNetworkName.isReusable(it) }
+            ?.let { return it }
+        val made = generateP2pNetworkName()
+        identityPrefs.edit().putString(IDENTITY_NAME, made).apply()
+        AppLog.i("WifiDirectManager: Made this unit's Wi-Fi Direct network name and network key; both are kept for later drives. SSID=$made")
+        return made
+    }
+
+    /** The network key that goes with [stableNetworkName], made once and kept the same way. */
+    private fun stableNetworkKey(): String {
+        identityPrefs.getString(IDENTITY_KEY, null)
+            ?.takeIf { P2pNetworkName.isReusableKey(it) }
+            ?.let { return it }
+        val made = generateP2pPassphrase()
+        identityPrefs.edit().putString(IDENTITY_KEY, made).apply()
+        return made
+    }
+
+    /** Only for a pair this unit's builder refused; the next create makes and keeps a new one. */
+    private fun forgetStableIdentity() {
+        identityPrefs.edit().remove(IDENTITY_NAME).remove(IDENTITY_KEY).apply()
     }
 
     private fun getP2pErrorString(reason: Int): String {
@@ -1420,6 +1720,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         val gen = generation
         if (supersededByStop(gen, "standard create")) return
         sessionOwnership.expectSystemName()
+        beginCreateAttempt()
         mgr.createGroup(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 if (!sessionOwnership.created(gen)) return
@@ -1429,6 +1730,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 // The platform chose the band here, so there is no mismatch to correct.
                 nativeRequestedBand = NativeGroupBandPolicy.Band.UNSPECIFIED
                 isGroupOwner = true
+                armFormationTimeout(bandRequest = false)
                 // The restriction is a whitelist of one frequency and it applies to the whole P2P
                 // interface, not just to group creation - while it stands, the 2.4 GHz social
                 // channels are banned and discovery cannot run. The group keeps the channel it was
@@ -1465,7 +1767,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     }
                 } else {
                     AppLog.e("WifiDirectManager: createQuietGroup failed completely! Reason: $reasonStr")
-                    isGroupCreatingOrCreated = false
+                    groupCreationFailedCompletely()
                 }
             }
         })
@@ -1516,6 +1818,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         // The group this replaces is gone; any credential delivery still waiting on it describes a
         // network that will not exist by the time it lands.
         credentialsEpoch++
+        beginGroupReplacement()
         val gen = generation
         removeOwnedGroup(mgr, ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
@@ -1545,6 +1848,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         // Let an in-progress credential wait pick up the fresh group's creds, not stale ones.
         credentialsEpoch++
         onNativeGroupInvalidated?.invoke()
+        beginGroupReplacement()
         val gen = generation
         val createFresh = {
             // The removeGroup below is the teardown a user exit relies on. If stop() ran while it was
@@ -1625,6 +1929,126 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         handler.post {
             ToastUtils.showToast(context, message, Toast.LENGTH_LONG)
         }
+    }
+
+    /** Right before each createGroup call: a create is pending again, and any removal is over. */
+    private fun beginCreateAttempt() {
+        isGroupCreatingOrCreated = true
+        ownRemovalStartedAt = 0L
+        createAttemptSerial++
+    }
+
+    /**
+     * A new group is on its way to replace the current one. The current one stops counting as up -
+     * so its CONNECTION_CHANGED is not mistaken for an outside removal - and the per-group "said once"
+     * state starts over, because the replacement now has the same SSID: keyed on the SSID alone, the
+     * join watchdog would never arm again after a recreate.
+     */
+    private fun beginGroupReplacement() {
+        ownGroupUp = false
+        isGroupCreatingOrCreated = true
+        formationCheck++
+        nativeJoinWatchdogSsid = null
+        lastUnfriendlyChannelSsid = null
+        lastCoexistenceSsid = null
+        lastFrequencyUnreadableSsid = null
+    }
+
+    /** Called for every group-info callback of our current group once it is the one we keep. */
+    private fun markOwnGroupUp() {
+        if (!ownGroupUp) {
+            ownGroupUpAt = SystemClock.elapsedRealtime()
+            ownGroupHadClient = false
+        }
+        ownGroupUp = true
+        groupCreatingSince = 0L
+        if (isClientConnected) ownGroupHadClient = true
+        foreignToastShown = false
+        WirelessStatus.clear(WirelessStatus.Problem.WIFI_DIRECT_OTHER_APP)
+        WirelessStatus.clear(WirelessStatus.Problem.WIFI_DIRECT_CREATE_FAILED)
+    }
+
+    /** Every retry and fallback is spent and no group exists. */
+    private fun groupCreationFailedCompletely() {
+        isGroupCreatingOrCreated = false
+        WirelessStatus.report(WirelessStatus.Problem.WIFI_DIRECT_CREATE_FAILED)
+    }
+
+    /**
+     * Gives an accepted create [GROUP_FORMATION_TIMEOUT_MS] to produce a group of ours.
+     *
+     * createGroup's onSuccess means the request was taken, not that a group formed. A driver that
+     * will not open the requested channel says yes and then does nothing, and nothing else noticed:
+     * the create stayed "pending" for good and every later start returned at its guard.
+     */
+    private fun armFormationTimeout(bandRequest: Boolean) {
+        val check = ++formationCheck
+        postSessionDelayed({
+            if (check == formationCheck && !ownGroupUp && isNativeAaMode()) onGroupNeverFormed(bandRequest)
+        }, GROUP_FORMATION_TIMEOUT_MS)
+    }
+
+    private fun onGroupNeverFormed(bandRequest: Boolean) {
+        val seconds = GROUP_FORMATION_TIMEOUT_MS / 1000
+        if (bandRequest) {
+            bandRequestNeverFormed = "accepted but produced no group within ${seconds}s"
+            AppLog.w("WifiDirectManager: The 5GHz group request was accepted but no group appeared within ${seconds}s; this unit's driver likely will not open that channel. Using the standard group request from now on in this run.")
+            recreateNativeGroup(forceStandard = true)
+        } else if (!standardFormationRetried) {
+            standardFormationRetried = true
+            AppLog.w("WifiDirectManager: The standard group request was accepted but no group appeared within ${seconds}s. Trying it once more.")
+            recreateNativeGroup(forceStandard = true)
+        } else {
+            AppLog.e("WifiDirectManager: No Wi-Fi Direct group appeared after the standard request either. Giving up until the next start.")
+            groupCreationFailedCompletely()
+        }
+    }
+
+    /**
+     * Our group went away and this app did not remove it: the system dropped it, or another app took
+     * the radio. Nothing used to notice. The flags were cleared and the handshake went on handing
+     * phones the dead group's name and BSSID.
+     */
+    private fun onOwnGroupRemovedElsewhere(hadClient: Boolean) {
+        if (!isNativeAaMode()) return
+        AppLog.w("WifiDirectManager: Our Wi-Fi Direct group went down without this app removing it. Its details are withdrawn from the handshake and a new group will be made. SSID=${sessionOwnership.networkName}")
+        credentialsEpoch++
+        onNativeGroupInvalidated?.invoke()
+        lastKnownBssid = null
+        isGroupOwner = false
+        // A group that had been working starts a fresh count. One that is killed every few seconds
+        // keeps its count, or a reset on each formation would recreate it forever.
+        if (P2pGroupRepair.groupWasStable(SystemClock.elapsedRealtime() - ownGroupUpAt, hadClient)) {
+            externalRepairAttempts = 0
+        }
+        val delay = P2pGroupRepair.delayMs(externalRepairAttempts)
+        if (delay == null) {
+            AppLog.w("WifiDirectManager: Our group has been removed from outside $externalRepairAttempts times in a row; not recreating it on our own again. A phone asking for details over Bluetooth still starts a new one.")
+            return
+        }
+        // Debounced: a later loss replaces a repair still waiting.
+        val check = ++externalRepairCheck
+        AppLog.i("WifiDirectManager: Recreating the group in ${delay / 1000}s (repair ${externalRepairAttempts + 1}/${P2pGroupRepair.MAX_ATTEMPTS}).")
+        postSessionDelayed({ if (check == externalRepairCheck) runExternalRepair() }, delay)
+    }
+
+    private fun runExternalRepair() {
+        if (!isNativeAaMode()) return
+        if (App.provide(context).commManager.isBusy || isNativeSessionConnected?.invoke() == true) {
+            AppLog.i("WifiDirectManager: A session is connected or connecting; not recreating the Wi-Fi Direct group under it.")
+            return
+        }
+        // A credential refresh may already have started one.
+        if (isGroupCreatingOrCreated) return
+        externalRepairAttempts++
+        startNativeAaQuietHost()
+    }
+
+    private fun logRemovalInProgress(name: String?) {
+        val key = "$name|$ownRemovalStartedAt|$createAttemptSerial"
+        if (key == lastRemovalInProgressLog) return
+        lastRemovalInProgressLog = key
+        AppLog.i("WifiDirectManager: An earlier group of ours is being removed; not handing it to a phone. SSID=$name")
     }
 
     private val macRegex = Regex("^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$")
@@ -1723,40 +2147,108 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     }
 
     private fun foreignGroupDetected() {
+        if (!sessionOwnership.requested) {
+            // Only stop()'s own final removal gets here. The session is already over, so there is
+            // nothing to cancel and nobody to tell.
+            AppLog.i("WifiDirectManager: Another app's Wi-Fi Direct group is up; this session has already stopped, so it is left alone.")
+            return
+        }
         // Invalidate delayed creates and credential delivery already queued for this attempt.
         sessionOwnership.stop()
+        stoppedByForeign = true
+        lastForeignAttemptAt = SystemClock.elapsedRealtime()
+        foreignWaitLogged = false
         credentialsEpoch++
         handler.removeCallbacksAndMessages(null)
         onNativeGroupInvalidated?.invoke()
         isGroupOwner = false
         isConnected = false
         isGroupCreatingOrCreated = false
+        ownRemovalStartedAt = 0L
         checkGroupAndCreateInFlight = false
         handler.removeCallbacks(discoveryRunnable)
         cancelNativeJoinWatchdog()
-        AppLog.w("WifiDirectManager: Another app owns Wi-Fi Direct; leaving its connection untouched. Exit that app before starting DiAuto.")
-        showToast("Wi-Fi Direct is in use by another app. Disconnect it before connecting DiAuto.")
+        WirelessStatus.report(WirelessStatus.Problem.WIFI_DIRECT_OTHER_APP)
+        AppLog.w("WifiDirectManager: Another app owns Wi-Fi Direct; leaving its connection untouched. Exit that app before starting DiAuto. A phone asking for details looks again, at most every ${FOREIGN_RETRY_INTERVAL_MS / 1000}s.")
+        if (!foreignToastShown) {
+            foreignToastShown = true
+            showToast("Wi-Fi Direct is in use by another app. Disconnect it before connecting BLYD.")
+        }
     }
 
-    /** A removeGroup call acts on the whole radio, even when another app now owns it. */
+    /**
+     * A removeGroup call acts on the whole radio, even when another app now owns it.
+     *
+     * Calls back once the group is gone, or after [REMOVAL_WAIT_CAP_MS]. removeGroup answers before
+     * the radio has dropped the group: a createGroup sent in that window got BUSY, and a query still
+     * returned the old group, which - judged by the newest name alone - looked like another app's
+     * and stopped the session. Any group of ours, current or older, is removed and waited out here.
+     */
     @SuppressLint("MissingPermission")
     private fun removeOwnedGroup(
         mgr: WifiP2pManager?, ch: WifiP2pManager.Channel?, listener: WifiP2pManager.ActionListener,
     ) {
         if (mgr == null || ch == null) return
         val gen = generation
+        // Set before the query, so a group-info callback already queued for this group is not taken
+        // for the live one while it goes, and its CONNECTION_CHANGED is not taken for an outside one.
+        val startedAt = SystemClock.elapsedRealtime()
+        ownRemovalStartedAt = startedAt
+        ownGroupUp = false
         mgr.requestGroupInfo(ch) { group ->
             if (gen != generation) return@requestGroupInfo
             if (group == null) {
+                ownRemovalStartedAt = 0L
                 listener.onSuccess()
-            } else if (sessionOwnership.owns(group.isGroupOwner, group.networkName)) {
+                return@requestGroupInfo
+            }
+            // A legacy group whose create succeeded but whose name no callback has read yet.
+            if (group.isGroupOwner) sessionOwnership.observeCreatedGroup(true, group.networkName)
+            if (sessionOwnership.owns(group.isGroupOwner, group.networkName)) {
                 mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
-                    override fun onSuccess() { if (gen == generation) listener.onSuccess() }
-                    override fun onFailure(reason: Int) { if (gen == generation) listener.onFailure(reason) }
+                    override fun onSuccess() {
+                        if (gen == generation) awaitOwnGroupGone(mgr, ch, gen, startedAt, null, listener)
+                    }
+                    override fun onFailure(reason: Int) {
+                        // Often BUSY because an earlier removal of the same group is still running;
+                        // waiting it out answers that as well as a second removeGroup would.
+                        if (gen == generation) awaitOwnGroupGone(mgr, ch, gen, startedAt, reason, listener)
+                    }
                 })
             } else {
                 // Do not call a retry continuation: it would immediately contend with the owner.
+                ownRemovalStartedAt = 0L
                 foreignGroupDetected()
+            }
+        }
+    }
+
+    /** Polls every [REMOVAL_POLL_MS] until the radio reports no group, then continues [listener]. */
+    @SuppressLint("MissingPermission")
+    private fun awaitOwnGroupGone(
+        mgr: WifiP2pManager, ch: WifiP2pManager.Channel, gen: Int, startedAt: Long,
+        failure: Int?, listener: WifiP2pManager.ActionListener,
+    ) {
+        mgr.requestGroupInfo(ch) { group ->
+            if (gen != generation) return@requestGroupInfo
+            val waited = SystemClock.elapsedRealtime() - startedAt
+            if (group == null) {
+                ownRemovalStartedAt = 0L
+                if (waited >= 1000L) AppLog.i("WifiDirectManager: Our previous group took ${waited}ms to go after removeGroup.")
+                listener.onSuccess()
+            } else if (!sessionOwnership.owns(group.isGroupOwner, group.networkName)) {
+                // Ours went and another app's came up in its place.
+                ownRemovalStartedAt = 0L
+                foreignGroupDetected()
+            } else if (waited >= REMOVAL_WAIT_CAP_MS) {
+                if (ownRemovalStartedAt == startedAt) ownRemovalStartedAt = 0L
+                AppLog.w("WifiDirectManager: Our previous group is still up ${waited}ms after removeGroup${if (failure != null) " (which failed: ${getP2pErrorString(failure)})" else ""}; carrying on. SSID=${group.networkName}")
+                if (failure == null) listener.onSuccess() else listener.onFailure(failure)
+            } else {
+                // Not postSessionDelayed: stop()'s own final removal runs after the session ended.
+                handler.postDelayed({
+                    if (gen == generation) awaitOwnGroupGone(mgr, ch, gen, startedAt, failure, listener)
+                }, REMOVAL_POLL_MS)
             }
         }
     }
@@ -1781,7 +2273,21 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         nativeJoinWatchdogSsid = null
         nativeRecreateCount = 0
         lastNativeGroupStatusMessage = null
+        lastBssidSourceReport = null
         legacyChannelFallbackUsed = false
+        ownRemovalStartedAt = 0L
+        formationCheck++
+        standardFormationRetried = false
+        bandRetryForAttempt = -1
+        externalRepairCheck++
+        externalRepairAttempts = 0
+        // A user stop is not another app: nothing should restart on its behalf.
+        stoppedByForeign = false
+        foreignToastShown = false
+        // They describe a route that is no longer running. Left set, they would sit at the top of
+        // the checklist after a switch to the hotspot route, hiding whatever that route reports.
+        WirelessStatus.clear(WirelessStatus.Problem.WIFI_DIRECT_OTHER_APP)
+        WirelessStatus.clear(WirelessStatus.Problem.WIFI_DIRECT_CREATE_FAILED)
         manager?.let { mgr -> channel?.let { ch -> releaseLegacyChannelRestriction(mgr, ch) } }
         AapService.scanningState.value = false
         try { context.unregisterReceiver(receiver) } catch (e: Exception) {}
@@ -1801,4 +2307,59 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         isGroupOwner = false
         isConnected = false
     }
+}
+
+/**
+ * The network name of a group this unit creates with WifiP2pConfig.Builder.
+ *
+ * setNetworkName() throws IllegalArgumentException for a name over 32 UTF-8 bytes, and
+ * createQuietGroup() reads that throw as the device refusing the 5 GHz request, so it stops asking
+ * for 5 GHz for the rest of the run. The old filter, isLetterOrDigit(), kept Arabic and CJK letters:
+ * 20 of those are 40-60 bytes. A non-ASCII name is also one some phones cannot match, so only
+ * A-Z, a-z and 0-9 are kept. Pure so a test can hold it to both limits.
+ */
+internal object P2pNetworkName {
+    private const val MAX_BYTES = 32
+    private const val MAX_SUFFIX_CHARS = 20
+    const val FALLBACK_SUFFIX = "HeadUnit"
+
+    /** "DIRECT-[code]-[ASCII part of deviceName]", at most 32 UTF-8 bytes. */
+    fun build(code: String, deviceName: String?): String {
+        val suffix = deviceName
+            ?.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }
+            ?.take(MAX_SUFFIX_CHARS)
+            ?.ifEmpty { null } ?: FALLBACK_SUFFIX
+        var name = "DIRECT-$code-$suffix"
+        while (name.toByteArray(Charsets.UTF_8).size > MAX_BYTES) name = name.dropLast(1)
+        return name
+    }
+
+    private val reusableName = Regex("^DIRECT-[A-Za-z0-9]{2}-[A-Za-z0-9]+$")
+
+    /** True for a saved name of the shape [build] makes, so it can be offered again unchanged. */
+    fun isReusable(name: String?): Boolean =
+        name != null && reusableName.matches(name) && name.toByteArray(Charsets.UTF_8).size <= MAX_BYTES
+
+    /** True for a saved network key the builder takes: 8 to 63 ASCII letters and digits. */
+    fun isReusableKey(key: String?): Boolean =
+        key != null && key.length in 8..63 && key.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }
+}
+
+/**
+ * How WifiDirectManager rebuilds a Native AA group that was removed by someone else: the system, or
+ * another app taking the radio. Pure so a test can hold the bounds.
+ */
+internal object P2pGroupRepair {
+    /** Repairs in a row before giving up; a phone's Bluetooth request still starts a group after. */
+    const val MAX_ATTEMPTS = 5
+    private const val FIRST_DELAY_MS = 3_000L
+
+    /** A group up this long, or one a phone joined, was working: its loss starts a new count. */
+    const val STABLE_AFTER_MS = 60_000L
+
+    /** Wait before repair number [attemptsSoFar] + 1: 3, 6, 12, 24, 48 s. Null once all are spent. */
+    fun delayMs(attemptsSoFar: Int): Long? =
+        if (attemptsSoFar < 0 || attemptsSoFar >= MAX_ATTEMPTS) null else FIRST_DELAY_MS shl attemptsSoFar
+
+    fun groupWasStable(upForMs: Long, hadClient: Boolean): Boolean = hadClient || upForMs >= STABLE_AFTER_MS
 }

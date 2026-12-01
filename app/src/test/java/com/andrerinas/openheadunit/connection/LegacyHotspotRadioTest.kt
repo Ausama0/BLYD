@@ -20,6 +20,18 @@ class LegacyHotspotRadioTest {
         for ((m,e) in listOf(0 to 0, -1 to 0, 5180 to -1, Int.MAX_VALUE to 9, 574500001 to 1, 5180 to 10))
             assertNull(LegacyHotspotRadio.decodeFrequency(m,e,null))
     }
+    // A reader that cannot answer is said so at once, so the resolver stops waiting for a channel
+    // and lets the configuration decide the band. (No native library in a JVM test: the load fails.)
+    @Test fun anUnanswerableReaderIsPermanentAndAnInvalidNameNeverReachesIt() {
+        val invalid = LegacyHotspotRadio.read("p2p-wlan0-0", null)
+        assertNull(invalid.frequencyMHz)
+        assertTrue(invalid.permanent)
+        val unavailable = LegacyHotspotRadio.read("ap0", null)
+        assertNull(unavailable.frequencyMHz)
+        assertEquals("driver reader unavailable", unavailable.error)
+        assertTrue(unavailable.permanent)
+        assertTrue(LegacyHotspotRadio.read("ap0", "5 GHz").permanent)
+    }
     @Test fun channelChangesAndMissingReadsRestartSettling() {
         val tracker = LegacyHotspotRadio.Settled()
         assertNull(tracker.observe(5180, 0))

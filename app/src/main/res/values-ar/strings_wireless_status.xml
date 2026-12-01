@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wireless_checklist_title">الاتصال اللاسلكي</string>
+    <string name="wireless_checklist_fix">إصلاح</string>
+    <string name="wireless_checklist_all_clear">اضغط «اتصال» للبدء.</string>
+
+    <string name="wireless_step_listening">بلوتوث السيارة جاهز لـ Android Auto</string>
+    <string name="wireless_step_network_ready">شبكة Wi-Fi جاهزة</string>
+    <string name="wireless_step_phone_answered">استجاب الهاتف عبر البلوتوث</string>
+    <string name="wireless_step_phone_joined">انضم الهاتف إلى شبكة Wi-Fi</string>
+    <string name="wireless_step_connected">تم اتصال Android Auto</string>
+
+    <string name="wireless_problem_bluetooth_off">بلوتوث السيارة مطفأ. شغّله من إعدادات السيارة.</string>
+    <string name="wireless_problem_bluetooth_permission">اسمح لهذا التطبيق بإذن «الأجهزة القريبة» ليتمكن من استخدام البلوتوث.</string>
+    <string name="wireless_problem_location_off">الموقع مطفأ، ويحتاجه Wi-Fi Direct في هذه السيارة. شغّل الموقع.</string>
+    <string name="wireless_problem_location_permission">اسمح لهذا التطبيق بالوصول إلى الموقع، فـ Wi-Fi Direct يحتاجه في هذه السيارة.</string>
+    <string name="wireless_problem_nearby_permission">اسمح لهذا التطبيق بإذن «الأجهزة القريبة» ليتمكن من إنشاء شبكة Wi-Fi.</string>
+    <string name="wireless_problem_wifi_off">Wi-Fi السيارة مطفأ. شغّله، ولا يلزم أن يتصل بأي شبكة.</string>
+    <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct غير متاح الآن. أطفئ نقطة اتصال السيارة وشغّل Wi-Fi.</string>
+    <string name="wireless_problem_wifi_direct_other_app">تطبيق آخر يستخدم Wi-Fi Direct. أغلق تطبيقات ربط الهاتف الأخرى (مثل CarPlay وCarLink) ثم اضغط «اتصال» مرة أخرى.</string>
+    <string name="wireless_problem_wifi_direct_create_failed">تعذّر على السيارة إنشاء شبكة Wi-Fi Direct. أطفئ Wi-Fi السيارة ثم شغّله، واضغط «اتصال» مرة أخرى.</string>
+    <string name="wireless_problem_car_hotspot_off">نقطة اتصال السيارة مطفأة. شغّلها، أو اختر Wi-Fi Direct من إعداد الاتصال.</string>
+    <string name="wireless_problem_car_hotspot_not_saved">لم يُحفظ اسم نقطة اتصال السيارة وكلمة مرورها. أدخلهما في إعداد الاتصال، أو اختر Wi-Fi Direct.</string>
+    <string name="wireless_problem_app_hotspot_refused">رفض Android تشغيل نقطة اتصال التطبيق. أبقِ التطبيق مفتوحًا على الشاشة واضغط «اتصال» مرة أخرى.</string>
+    <string name="wireless_problem_app_hotspot_blocked">هذه السيارة تمنع نقاط الاتصال، ومنها نقطة اتصال التطبيق. استخدم Wi-Fi Direct بدلًا منها.</string>
+    <string name="wireless_problem_no_network_for_phone">اتصل الهاتف، لكن لم تكن هناك شبكة Wi-Fi لإعطائها له.</string>
+    <string name="wireless_problem_phone_join_failed">لم يتمكن الهاتف من الانضمام إلى شبكة Wi-Fi الخاصة بالسيارة.</string>
+    <string name="wireless_problem_phone_never_connected">انضم الهاتف إلى شبكة Wi-Fi لكن Android Auto لم يتصل. جارٍ المحاولة مرة أخرى.</string>
+    <string name="wireless_problem_wireless_off_in_settings">Wi-Fi ليس ضمن أنواع الاتصال في هذا التطبيق، لذا الاتصال اللاسلكي متوقف. فعّله من الإعدادات.</string>
+</resources>

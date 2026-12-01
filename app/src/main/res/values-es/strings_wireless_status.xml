@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wireless_checklist_title">Conexión inalámbrica</string>
+    <string name="wireless_checklist_fix">Solucionar</string>
+    <string name="wireless_checklist_all_clear">Pulsa Conectar para empezar.</string>
+
+    <string name="wireless_step_listening">Bluetooth del coche listo para Android Auto</string>
+    <string name="wireless_step_network_ready">Red Wi-Fi lista</string>
+    <string name="wireless_step_phone_answered">El teléfono respondió por Bluetooth</string>
+    <string name="wireless_step_phone_joined">El teléfono se conectó al Wi-Fi</string>
+    <string name="wireless_step_connected">Android Auto conectado</string>
+
+    <string name="wireless_problem_bluetooth_off">El Bluetooth del coche está desactivado. Actívalo en los ajustes del coche.</string>
+    <string name="wireless_problem_bluetooth_permission">Permite \"Dispositivos cercanos\" a esta aplicación para que pueda usar Bluetooth.</string>
+    <string name="wireless_problem_location_off">La ubicación está desactivada. Wi-Fi Direct la necesita en este coche. Activa la ubicación.</string>
+    <string name="wireless_problem_location_permission">Permite Ubicación a esta aplicación. Wi-Fi Direct la necesita en este coche.</string>
+    <string name="wireless_problem_nearby_permission">Permite \"Dispositivos cercanos\" a esta aplicación para que pueda crear la red Wi-Fi.</string>
+    <string name="wireless_problem_wifi_off">El Wi-Fi del coche está desactivado. Actívalo. No necesita conectarse a ninguna red.</string>
+    <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct no está disponible ahora. Desactiva el punto de acceso del coche y activa su Wi-Fi.</string>
+    <string name="wireless_problem_wifi_direct_other_app">Otra aplicación está usando Wi-Fi Direct. Cierra otras aplicaciones de conexión con el teléfono (CarPlay, CarLink y similares) y vuelve a pulsar Conectar.</string>
+    <string name="wireless_problem_wifi_direct_create_failed">El coche no pudo crear la red Wi-Fi Direct. Desactiva y vuelve a activar el Wi-Fi del coche, y luego vuelve a pulsar Conectar.</string>
+    <string name="wireless_problem_car_hotspot_off">El punto de acceso del coche está desactivado. Actívalo o elige Wi-Fi Direct en Configuración de conexión.</string>
+    <string name="wireless_problem_car_hotspot_not_saved">El nombre y la contraseña del punto de acceso del coche no están guardados. Introdúcelos en Configuración de conexión o elige Wi-Fi Direct.</string>
+    <string name="wireless_problem_app_hotspot_refused">Android no permitió iniciar el punto de acceso de la aplicación. Mantén esta aplicación abierta en pantalla y vuelve a pulsar Conectar.</string>
+    <string name="wireless_problem_app_hotspot_blocked">Este coche bloquea los puntos de acceso, incluido el de la aplicación. Usa Wi-Fi Direct en su lugar.</string>
+    <string name="wireless_problem_no_network_for_phone">El teléfono se comunicó, pero no había ninguna red Wi-Fi que ofrecerle.</string>
+    <string name="wireless_problem_phone_join_failed">El teléfono no pudo conectarse a la red Wi-Fi del coche.</string>
+    <string name="wireless_problem_phone_never_connected">El teléfono se conectó al Wi-Fi, pero Android Auto no se conectó. Reintentando.</string>
+    <string name="wireless_problem_wireless_off_in_settings">Wi-Fi no está entre los tipos de conexión de esta aplicación, así que la conexión inalámbrica está desactivada. Actívala en Configuración.</string>
+</resources>

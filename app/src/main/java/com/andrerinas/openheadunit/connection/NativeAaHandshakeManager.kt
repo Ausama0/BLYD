@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.aap.BluetoothWakePolicy
 import com.andrerinas.openheadunit.aap.HandsFreeWakeEscalationPolicy
+import com.andrerinas.openheadunit.aap.HfpServiceRecordPolicy
 import com.andrerinas.openheadunit.aap.NativeAaWakeDamagePolicy
 import com.andrerinas.openheadunit.aap.NativeCredentialsPolicy
 import com.andrerinas.openheadunit.aap.NativeHandoffPolicy
@@ -26,6 +27,7 @@ import com.andrerinas.openheadunit.aap.WppStage
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.aap.protocol.proto.Wireless
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.WirelessStatus
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import android.os.Build
@@ -165,6 +167,15 @@ class NativeAaHandshakeManager(
         override fun onReceive(receiverContext: Context?, intent: Intent?) {
             if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
             if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return
+            if (startWhenBluetoothOn && !isRunning) {
+                // start() found the radio off, which on a car is what a cold boot looks like when
+                // this app comes up before the car's Bluetooth. Nothing else retries it for a phone
+                // that is not on the Auto Start list yet, so without this the unit listened for
+                // nobody for the whole drive.
+                AppLog.i("NativeAA: this unit's Bluetooth is on now; starting the listeners that could not open earlier.")
+                start()
+                return
+            }
             val adapter = BluetoothHelper.getBluetoothAdapter(context) ?: return
             synchronized(listenerLock) {
                 if (!isRunning || !(aaListenerLost || hfpListenerLost)) return
@@ -173,6 +184,24 @@ class NativeAaHandshakeManager(
             }
         }
     }
+    // Set when start() could not open the listeners because the radio was off, cleared by start()
+    // succeeding and by stop(). See btStateReceiver.
+    @Volatile private var startWhenBluetoothOn = false
+    // Whether the stand-in Hands-Free record goes up on the primary radio; decided in start().
+    @Volatile private var registerStandInHfp = true
+    // Connect's wake is running. The automatic loop waits for it rather than cancelling it: a
+    // credentials delivery right after Connect re-armed the manager used to restart the loop, and
+    // the restart cancelled the one wake the user had asked for.
+    @Volatile private var manualPokeActive = false
+    @Volatile private var autoPokeDeferred = false
+    @Volatile private var manualPokeGeneration = 0
+    // Hotspot-route joins that ended with no session, since the last session. Each gets the short
+    // JOINED bound until NativeHandoffPolicy.MAX_FAST_REWAKES are spent.
+    @Volatile private var joinsWithoutSession = 0
+    // Said once per arming, so the 15 s loop does not repeat them.
+    @Volatile private var noCredentialsPokeSkipLogged = false
+    @Volatile private var noDevicesPokeLogged = false
+    @Volatile private var pokeWaitLogged = false
     private var btStateReceiverRegistered = false
     // Whether the "already have a hands-free link, not poking" line has been said at info level for
     // the current run of skips. Cleared as soon as a poke does go ahead, so a later skip says so
@@ -287,12 +316,14 @@ class NativeAaHandshakeManager(
     fun updateWifiCredentials(ssid: String, psk: String, ip: String, bssid: String) {
         AppLog.i("NativeAA: Credentials updated. SSID=$ssid, IP=$ip, BSSID=$bssid")
         credentials = WifiCredentials(ssid = ssid, psk = psk, ip = ip, bssid = bssid)
+        WirelessStatus.ok(WirelessStatus.Step.NETWORK_READY)
     }
 
     /** Clears cached credentials so an in-progress wait doesn't hand out stale ones for a group
      *  that's about to be torn down. */
     fun invalidateCredentials() {
         credentials = null
+        WirelessStatus.pending(WirelessStatus.Step.NETWORK_READY)
     }
 
     // isRunning alone isn't enough once closeAaListeners() can close the AA_UUID listener while
@@ -349,6 +380,7 @@ class NativeAaHandshakeManager(
             if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) 
                 != PackageManager.PERMISSION_GRANTED) {
                 AppLog.e("NativeAA: Missing BLUETOOTH_CONNECT permission. Handshake server cannot start.")
+                WirelessStatus.failed(WirelessStatus.Step.LISTENING, WirelessStatus.Problem.BLUETOOTH_PERMISSION)
                 return
             }
         }
@@ -359,8 +391,20 @@ class NativeAaHandshakeManager(
             // re-arm check) need to see this as genuinely stopped so they retry later,
             // instead of believing the listener sockets are up when nothing was ever opened.
             AppLog.e("NativeAA: Bluetooth adapter not available or disabled")
+            WirelessStatus.failed(WirelessStatus.Step.LISTENING, WirelessStatus.Problem.BLUETOOTH_OFF)
+            if (adapter != null) {
+                // Watch for the radio instead of waiting for Connect or a phone already on the
+                // Auto Start list: those were the only ways back, and a first-time phone has neither.
+                startWhenBluetoothOn = true
+                registerBtStateReceiver()
+                AppLog.i("NativeAA: the listeners open as soon as this unit's Bluetooth is on.")
+            }
             return
         }
+        startWhenBluetoothOn = false
+        // A new arming: the checklist starts over, keeping a network that is already up.
+        WirelessStatus.resetSteps()
+        if (credentials != null) WirelessStatus.ok(WirelessStatus.Step.NETWORK_READY)
 
         synchronized(listenerLock) {
             isRunning = true
@@ -384,8 +428,13 @@ class NativeAaHandshakeManager(
         // Start AA RFCOMM Server
         launchAaAcceptLoop(adapter)
 
-        // Start HFP RFCOMM Server (Required by some phones to detect HU)
-        launchHfpAcceptLoop(adapter)
+        // Start HFP RFCOMM Server (Required by some phones to detect HU) — but only where the
+        // radio has no Hands-Free of its own. See HfpServiceRecordPolicy.
+        registerStandInHfp = shouldRegisterDummyHfp(adapter, localRadioName)
+        if (registerStandInHfp) launchHfpAcceptLoop(adapter)
+        noCredentialsPokeSkipLogged = false
+        noDevicesPokeLogged = false
+        pokeWaitLogged = false
 
         // Some head units have two Bluetooth radios (e.g. "K706" and "CAR8032"). The phone may
         // be bonded to whichever one isn't the primary, so it never reaches the listener above.
@@ -439,6 +488,7 @@ class NativeAaHandshakeManager(
                 }
                 aaServerSocket = server
                 AppLog.i("NativeAA: ACTIVELY LISTENING on Android Auto UUID ($AA_UUID) on radio [$localRadioName]... Waiting for phone to connect back!")
+                WirelessStatus.ok(WirelessStatus.Step.LISTENING)
                 while (isRunning && isActive) {
                     val socket = server?.accept()
                     if (socket != null) {
@@ -592,10 +642,41 @@ class NativeAaHandshakeManager(
             }
             if (hfpListenerLost) {
                 hfpListenerLost = false
-                AppLog.i("NativeAA: reopening the hands-free listener $why.")
-                launchHfpAcceptLoop(adapter)
+                if (registerStandInHfp) {
+                    AppLog.i("NativeAA: reopening the hands-free listener $why.")
+                    launchHfpAcceptLoop(adapter)
+                }
             }
         }
+    }
+
+    /**
+     * Asks the radio which service records it already publishes, and stands the stand-in HFP record
+     * down where Hands-Free is among them. Ported from Open Headunit; the read is a hidden API, so
+     * a refusal leaves the old behaviour (register) in place.
+     */
+    private fun shouldRegisterDummyHfp(adapter: BluetoothAdapter, radio: String): Boolean {
+        val uuids = try {
+            when (val raw = adapter.javaClass.getMethod("getUuids").invoke(adapter)) {
+                is Array<*> -> raw.mapNotNull { it?.toString() }
+                is List<*> -> raw.mapNotNull { it?.toString() }
+                else -> null
+            }
+        } catch (e: Throwable) {
+            AppLog.d("NativeAA: could not read radio [$radio]'s service UUIDs: ${e.message}")
+            null
+        }
+        val register = HfpServiceRecordPolicy.shouldRegisterDummyHfp(uuids)
+        if (!register) {
+            AppLog.i(
+                "NativeAA: radio [$radio] already advertises Hands-Free, so the stand-in HFP " +
+                    "record is not registered - the car's own stack answers calls, this app cannot."
+            )
+        } else {
+            val why = if (uuids == null) "its records could not be read" else "it advertises no Hands-Free"
+            AppLog.i("NativeAA: radio [$radio] gets the stand-in HFP record, because $why.")
+        }
+        return register
     }
 
     private fun registerBtStateReceiver() {
@@ -649,6 +730,7 @@ class NativeAaHandshakeManager(
                 else AppLog.d("NativeAA: Secondary AA server closed cleanly ['$serviceName' $radioName].")
             }
         }
+        if (!shouldRegisterDummyHfp(extra, "$serviceName $radioName")) return
         scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpServer-2")) {
             try {
                 val server = extra.listenUsingRfcommWithServiceRecord("Hands-Free Unit", HFP_UUID)
@@ -861,7 +943,27 @@ class NativeAaHandshakeManager(
             now = now,
             userAsked = userAsked,
         )
-        if (!escalate) return false
+        if (!escalate) {
+            // The refusal used to say nothing about which rule held it, so a log could not tell a
+            // car whose audio mode never reads "normal" (every wake refused as a possible call)
+            // from a phone that simply had not waited long enough. Said at info for Connect, where
+            // the user is waiting on it; at debug for the automatic loop, which asks every 15 s.
+            val audioMode = currentAudioMode()
+            val listed = HandsFreeWakeEscalationPolicy.isListed(device.address, settings.autoStartBluetoothDeviceMacs)
+            val unitAllows = NativeAaWakeDamagePolicy.allowsEscalation(verdict, settings.nativeAaWakeArmingsWithoutSession)
+            val held = when {
+                !unitAllows -> "this unit lost its hands-free link after an earlier wake, so wakes are paused"
+                reason != BluetoothWakePolicy.WakeReason.TARGET_CONNECTED -> "the guard's reason was $reason, which never escalates"
+                !listed && !userAsked -> "the phone is not on the Auto Start list and Connect was not pressed for it"
+                HandsFreeWakeEscalationPolicy.callMayBeActive(audioMode) -> "the audio mode is ${audioMode ?: "unreadable"} (only 0, normal, counts as no call)"
+                commManager.isConnected || isHandshakeInFlight() || isHandoffSettling() -> "a session or handshake is in progress"
+                escalatedWakes >= HandsFreeWakeEscalationPolicy.MAX_ESCALATED_WAKES -> "both wakes for this start are used"
+                else -> "it is still inside the wait or cooldown (${(now - standDownSince) / 1000}s since the stand-down began)"
+            }
+            val line = "NativeAA: not waking ${device.name ?: "unnamed"} (${device.address}) over its hands-free link: $held."
+            if (userAsked) AppLog.i(line) else AppLog.d(line)
+            return false
+        }
         escalatedWakes++
         lastEscalatedWakeAt = now
         AppLog.i(
@@ -1041,6 +1143,15 @@ class NativeAaHandshakeManager(
         }
         val adapter = BluetoothHelper.getBluetoothAdapter(context) ?: return
 
+        if (manualPokeActive) {
+            // Connect's wake is in progress. Cancelling it for the automatic loop is what made
+            // Connect do nothing right after a re-arm: the loop only reaches phones on the Auto
+            // Start list, which a phone that has never connected wirelessly is not on.
+            autoPokeDeferred = true
+            AppLog.i("NativeAA: Connect's wake is still running; the automatic wake loop resumes after it.")
+            return
+        }
+
         // Named pokeKey, not credentials: the coroutine below tests the *property* for readiness, and
         // a local called credentials would shadow it with a Triple that is never null.
         val snapshot = credentials
@@ -1062,12 +1173,26 @@ class NativeAaHandshakeManager(
                 val sessionUp = commManager.isConnected ||
                     commManager.connectionState.value is CommManager.ConnectionState.Connecting
                 if (!NativeHandoffPolicy.shouldPoke(settling, handshaking, sessionUp)) {
-                    AppLog.i(
-                        "NativeAA: Stopping poke retry loop " +
-                            "(settling=$settling, handshake=$handshaking, session=$sessionUp)."
-                    )
-                    break
+                    if (sessionUp) {
+                        AppLog.i("NativeAA: Stopping poke retry loop (a session is up).")
+                        break
+                    }
+                    // A handshake or a settling handoff. The loop used to end here for good, and
+                    // only a failure *after* the credentials went out restarted it: a handshake that
+                    // failed earlier (no Wi-Fi details, or the phone never asked for them) left
+                    // nothing waking the phone for the rest of the drive. Wait it out instead; both
+                    // states expire by themselves (NativeHandoffPolicy).
+                    if (!pokeWaitLogged) {
+                        pokeWaitLogged = true
+                        AppLog.i(
+                            "NativeAA: Poke loop waiting " +
+                                "(settling=$settling, handshake=$handshaking) instead of stopping."
+                        )
+                    }
+                    delay(1000)
+                    continue
                 }
+                pokeWaitLogged = false
 
                 val lastMacs = settings.autoStartBluetoothDeviceMacs
                 val devicesToPoke = if (lastMacs.isNotEmpty()) {
@@ -1096,9 +1221,16 @@ class NativeAaHandshakeManager(
                 }
 
                 if (devicesToPoke.isEmpty()) {
-                    AppLog.w("NativeAA: No paired Bluetooth devices found to poke.")
-                    return@launch
+                    // A skipped round, not the end: an adapter that was momentarily off reads as
+                    // having no paired devices, and ending here left nothing to wake the phone later.
+                    if (!noDevicesPokeLogged) {
+                        noDevicesPokeLogged = true
+                        AppLog.w("NativeAA: No paired Bluetooth devices found to poke. Looking again every 15s.")
+                    }
+                    delay(15000)
+                    continue
                 }
+                noDevicesPokeLogged = false
 
                 for (device in devicesToPoke) {
                     if (!isRunning || !isActive || isHandshakeInFlight() || isHandoffSettling()) break
@@ -1118,6 +1250,22 @@ class NativeAaHandshakeManager(
                             waitedMs += 200
                         }
                     }
+                    if (credentials == null) {
+                        // A phone woken now would open the Android Auto channel, hear nothing it can
+                        // use, give up after ~12 s and not dial again by itself. Keep its one
+                        // attempt for when there is a network to offer.
+                        if (!noCredentialsPokeSkipLogged) {
+                            noCredentialsPokeSkipLogged = true
+                            AppLog.w(
+                                "NativeAA: Not waking any phone yet: there are no Wi-Fi details to give " +
+                                    "it (transport=${settings.nativeApTransport}; 0 = WiFi Direct, 2 = app hotspot, " +
+                                    "1 = car hotspot). On the car hotspot: is it switched on, and are its " +
+                                    "name and key saved in Connection setup? Trying again every 15s."
+                            )
+                        }
+                        break
+                    }
+                    noCredentialsPokeSkipLogged = false
 
                     val probeLeftMs = (escalationProbeUntil[device.address] ?: 0L) - SystemClock.elapsedRealtime()
                     if (probeLeftMs > 0) {
@@ -1194,7 +1342,36 @@ class NativeAaHandshakeManager(
             resetHandshakeBackoff()
             
             pokeJob?.cancel()
-            pokeJob = scope.launch(Dispatchers.IO + CoroutineName("NativeAa-ManualWakeup")) {
+            manualPokeActive = true
+            autoPokeDeferred = false
+            // Connect pressed twice: the first job's cleanup runs after the second has started, and
+            // must not clear the flag the second one set.
+            val generation = ++manualPokeGeneration
+            val manualJob = scope.launch(Dispatchers.IO + CoroutineName("NativeAa-ManualWakeup"), start = CoroutineStart.LAZY) {
+                try {
+                    manualPokeBody(device)
+                } finally {
+                    if (generation == manualPokeGeneration) manualPokeActive = false
+                }
+                // Hand the radio back to the automatic loop if something asked for it meanwhile
+                // (typically the credentials that arrived while Connect re-armed the manager).
+                if (generation == manualPokeGeneration && autoPokeDeferred && isRunning && isActive) {
+                    autoPokeDeferred = false
+                    pokeJob = null // so triggerPoke() does not cancel this finishing job
+                    triggerPoke()
+                }
+            }
+            pokeJob = manualJob
+            manualJob.start()
+        } catch (e: Exception) {
+            manualPokeActive = false
+            AppLog.e("NativeAA: Manual poke error", e)
+        }
+    }
+
+    /** What Connect does for [device]; runs as the manual poke job. */
+    @SuppressLint("MissingPermission")
+    private suspend fun manualPokeBody(device: BluetoothDevice) = coroutineScope {
                 // Pre-flight: Ensure WiFi credentials (SSID/IP) are ready before connecting RFCOMM to phone.
                 if (credentials == null) {
                     AppLog.i("NativeAA: WiFi credentials not ready before manual poke. Requesting WiFi refresh...")
@@ -1205,6 +1382,21 @@ class NativeAaHandshakeManager(
                         waitedMs += 200
                     }
                     AppLog.i("NativeAA: Pre-poke credential wait completed. SSID=${credentials?.ssid}, IP=${credentials?.ip} (waited ${waitedMs}ms)")
+                }
+                if (credentials == null) {
+                    // Connect was pressed, so say why nothing will happen instead of waking a phone
+                    // the head unit has no network for. The wake still goes out: the details can
+                    // land while the phone is dialling in, and the handshake waits for them.
+                    AppLog.w(
+                        "NativeAA: Connect was pressed but there are still no Wi-Fi details to give " +
+                            "the phone (transport=${settings.nativeApTransport}; 0 = WiFi Direct, 1 = car hotspot, 2 = app hotspot)."
+                    )
+                    withContext(Dispatchers.Main) {
+                        com.andrerinas.openheadunit.utils.ToastUtils.showToast(
+                            context, com.andrerinas.openheadunit.R.string.native_aa_no_wifi_details,
+                            android.widget.Toast.LENGTH_LONG, true
+                        )
+                    }
                 }
 
                 AppLog.i("NativeAA: Attempting manual poke to ${device.name}...")
@@ -1224,7 +1416,7 @@ class NativeAaHandshakeManager(
                         delay(500)
                         waitedMs += 500
                     }
-                    if (!isRunning || !isActive || phoneArrived()) return@launch
+                    if (!isRunning || !isActive || phoneArrived()) return@coroutineScope
                 }
                 var outcome = pokeDevice(device, holdMs = 20000, userAsked = true)
                 val stoodDown = outcome == BluetoothWakePolicy.WakeOutcome.STOOD_DOWN
@@ -1244,10 +1436,6 @@ class NativeAaHandshakeManager(
                 }
                 AppLog.i("NativeAA: Manual poke to ${device.name} finished ($outcome).")
                 if (stoodDown && isRunning && isActive && !phoneArrived()) tellUserWakeStoodDown(device)
-            }
-        } catch (e: Exception) {
-            AppLog.e("NativeAA: Manual poke error", e)
-        }
     }
 
     /**
@@ -1384,9 +1572,19 @@ class NativeAaHandshakeManager(
         // whether this attempt counts against consecutiveHandshakeFailures.
         var spokeToPhone = false
         var abortedLocally = false
+        // For the one-line summary in the finally block: when the phone reached us and which
+        // message types it sent, so a report says how far each attempt got without reading it all.
+        val acceptedAt = SystemClock.elapsedRealtime()
+        val rxTypes = java.util.Collections.synchronizedList(mutableListOf<Int>())
         // Captured once, so a settings change mid-exchange cannot split it across two rulesets.
         val transport = NativeTransport.fromSetting(settings.nativeApTransport)
-        val session = WppHandshakeSession(settings.nativeWifiVersionExchange)
+        val session = WppHandshakeSession(
+            settings.nativeWifiVersionExchange,
+            joinedTimeoutMs = NativeHandoffPolicy.joinedTimeoutMs(
+                hotspotRoute = transport != NativeTransport.WIFI_DIRECT,
+                joinsWithoutSession = joinsWithoutSession,
+            ),
+        )
         // Everything the phone sends, in order. Replaces the single bounded read this used to do:
         // types 6 and 7 arrive *after* the credentials go out, so a one-shot read could never see
         // them, and the phone is free to interject a ping at any point in between.
@@ -1404,6 +1602,7 @@ class NativeAaHandshakeManager(
                 return@withContext
             }
 
+            WirelessStatus.ok(WirelessStatus.Step.PHONE_ANSWERED)
             val macs = settings.autoStartBluetoothDeviceMacs
             // Never add back a phone the user took off the list (#35).
             if (!macs.contains(device.address) && device.address !in settings.autoStartBluetoothDeviceMacsRemoved) {
@@ -1502,6 +1701,8 @@ class NativeAaHandshakeManager(
                         ifOwner(socket) { handoffSettlingSince = SystemClock.elapsedRealtime() }
                     }
                     WppAction.CompleteSuccess -> {
+                        joinsWithoutSession = 0
+                        WirelessStatus.connected()
                         AppLog.i("NativeAA: WiFi session landed. Handshake session ending, releasing Bluetooth connection.")
                         ifOwner(socket) {
                             handoffSettlingSince = 0L
@@ -1583,16 +1784,24 @@ class NativeAaHandshakeManager(
                         delay(25)
                     }
                     if (msg != null) {
-                        AppLog.i("NativeAA: [RX] Received Type ${msg.type} (Payload size: ${msg.payload.size})")
+                        // "bytes", not "payload": the diagnostic report drops every line holding that
+                        // word, and this is the line that says whether the phone ever answered.
+                        AppLog.i("NativeAA: [RX] Received Type ${msg.type} (${msg.payload.size} bytes)")
+                        rxTypes.add(msg.type)
                         logReceivedDetail(msg)
                         // The phone answered, so the channel carries data in at least one
                         // direction. Whatever the type turns out to be, this was not a silent unit.
                         ifOwner(socket) { resetHandshakeBackoff() }
-                        feed(WppEvent.MessageReceived(msg.type, parseStatus(msg)), msg)
+                        val status = parseStatus(msg)
+                        if (msg.type == WppMessageType.CONNECT_STATUS && status != null) {
+                            if (status == 0) WirelessStatus.ok(WirelessStatus.Step.PHONE_JOINED)
+                            else WirelessStatus.failed(WirelessStatus.Step.PHONE_JOINED, WirelessStatus.Problem.PHONE_JOIN_FAILED)
+                        }
+                        feed(WppEvent.MessageReceived(msg.type, status), msg)
                         if (session.isTerminal()) return
                     }
                 }
-                if (session.stage == WppStage.SETTLING &&
+                if (session.awaitsSession &&
                     (commManager.isConnected ||
                         commManager.connectionState.value is CommManager.ConnectionState.Connecting)) {
                     feed(WppEvent.TcpSessionUp)
@@ -1600,7 +1809,17 @@ class NativeAaHandshakeManager(
                 }
                 val limit = session.currentStageTimeoutMs() ?: return
                 if (SystemClock.elapsedRealtime() - stageEnteredAt < limit) return
-                if (session.stage == WppStage.SETTLING) {
+                if (session.stage == WppStage.JOINED) {
+                    joinsWithoutSession++
+                    AppLog.w(
+                        "NativeAA: the phone joined our network and opened no session in " +
+                            "${limit / 1000}s; waking it again ($joinsWithoutSession of " +
+                            "${NativeHandoffPolicy.MAX_FAST_REWAKES} fast tries)."
+                    )
+                    WirelessStatus.failed(WirelessStatus.Step.CONNECTED, WirelessStatus.Problem.PHONE_NEVER_CONNECTED)
+                    feed(WppEvent.SettleTimeout)
+                } else if (session.stage == WppStage.SETTLING) {
+                    WirelessStatus.failed(WirelessStatus.Step.CONNECTED, WirelessStatus.Problem.PHONE_NEVER_CONNECTED)
                     // The handoff never completed, so there is no session for a reconnect to
                     // collide with — the reconnect storm closeAaListeners() guards against can't
                     // happen here. Leave the listener up so the phone's own retry can be accepted
@@ -1660,6 +1879,7 @@ class NativeAaHandshakeManager(
             val snapshot = credentials
             if (snapshot == null) {
                 AppLog.e("NativeAA: Handshake failed - No WiFi credentials available after ${CREDENTIALS_WAIT_MS / 1000}s wait.")
+                WirelessStatus.failed(WirelessStatus.Step.NETWORK_READY, WirelessStatus.Problem.NO_NETWORK_FOR_PHONE)
                 abortedLocally = true
                 feed(WppEvent.CredentialsUnavailable)
                 return@withContext
@@ -1766,6 +1986,14 @@ class NativeAaHandshakeManager(
             inbound.close()
             try { socket.close() } catch (e: Exception) {}
             AppLog.i("NativeAA: BT Handshake socket closed.")
+            // Warning level so it survives a report exported at the default level. Types: 2 = the
+            // phone asked for the network, 6 = its join result, 7 = its own address, 8/9 = pings.
+            val received = synchronized(rxTypes) { rxTypes.joinToString(",").ifEmpty { "none" } }
+            AppLog.w(
+                "NativeAA: Attempt summary: transport=$transport, ended at stage ${session.stage} after " +
+                    "${(SystemClock.elapsedRealtime() - acceptedAt) / 1000}s, we spoke=$spokeToPhone, " +
+                    "phone sent types [$received], aborted here=$abortedLocally."
+            )
         }
     }
 
@@ -1788,7 +2016,7 @@ class NativeAaHandshakeManager(
             else -> null
         }
     } catch (e: Exception) {
-        AppLog.d("NativeAA: Could not parse Type ${msg.type} payload (${msg.payload.size} bytes): ${e.message}")
+        AppLog.d("NativeAA: Could not parse Type ${msg.type} (${msg.payload.size} bytes): ${e.message}")
         null
     }
 
@@ -1895,6 +2123,10 @@ class NativeAaHandshakeManager(
     data class ProtobufMessage(val type: Int, val payload: ByteArray)
 
     fun stop() {
+        startWhenBluetoothOn = false
+        joinsWithoutSession = 0
+        manualPokeActive = false
+        autoPokeDeferred = false
         synchronized(listenerLock) {
             isRunning = false
             listenerGeneration++

@@ -27,6 +27,23 @@ object NativeHandoffPolicy {
      *  open and the wake poke suppressed indefinitely. Three 15 s extensions past the base window. */
     const val MAX_SETTLE_MS = 90_000L
 
+    /**
+     * How long to wait for the phone's session after it reported a good join on a hotspot route.
+     * Past the slowest landing on file and Android Auto's three socket tries. From Open Headunit
+     * 3462c974, where a phone dropped the network 0.2 s after reporting the join and then waited
+     * on a Bluetooth event that never came.
+     */
+    const val JOINED_TIMEOUT_MS = 8_000L
+
+    /** Joins without a session that get the short bound; after these the settle rules return. */
+    const val MAX_FAST_REWAKES = 3
+
+    fun fastWakesLeft(joinsWithoutSession: Int): Boolean = joinsWithoutSession < MAX_FAST_REWAKES
+
+    /** The JOINED wait for this attempt, or null to keep the settle rules (Wi-Fi Direct, or spent). */
+    fun joinedTimeoutMs(hotspotRoute: Boolean, joinsWithoutSession: Int): Long? =
+        if (hotspotRoute && fastWakesLeft(joinsWithoutSession)) JOINED_TIMEOUT_MS else null
+
     /** Longest a single credential exchange can legitimately take: the up-to-60 s wait for the
      *  P2P group's credentials, plus the 15 s wait for the phone's Type 2, plus slack. Past this
      *  the exchange is over however it ended, so treating it as live only suppresses recovery. */

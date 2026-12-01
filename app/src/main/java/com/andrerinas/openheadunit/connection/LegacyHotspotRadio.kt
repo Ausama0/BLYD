@@ -2,16 +2,21 @@ package com.andrerinas.openheadunit.connection
 
 /** Read-only, ordinary-UID fallback for drivers with Wireless Extensions (not an AP setter). */
 internal object LegacyHotspotRadio {
-    data class Reading(val frequencyMHz: Int?, val error: String?)
+    /**
+     * One reading. [permanent] means asking again cannot help (no reader, a driver that refuses the
+     * query — every BYD Qualcomm tested answers errno 95), so the caller stops waiting for a value.
+     */
+    data class Reading(val frequencyMHz: Int?, val error: String?, val permanent: Boolean = false)
 
     fun read(interfaceName: String, band: String?): Reading {
         if (!interfaceName.matches(Regex("(?:ap|wlan|swlan|softap)[0-9]+")))
-            return Reading(null, "invalid AP interface")
+            return Reading(null, "invalid AP interface", permanent = true)
         val raw = try { LegacyHotspotNative.query(interfaceName) }
-        catch (_: LinkageError) { return Reading(null, "driver reader unavailable") }
-        if (raw.size != 3) return Reading(null, "invalid driver response")
-        if (raw[0] != 0) return Reading(null, "driver frequency query errno=${raw[0]}")
+        catch (_: LinkageError) { return Reading(null, "driver reader unavailable", permanent = true) }
+        if (raw.size != 3) return Reading(null, "invalid driver response", permanent = true)
+        if (raw[0] != 0) return Reading(null, "driver frequency query errno=${raw[0]}", permanent = true)
         val frequency = decodeFrequency(raw[1], raw[2], band)
+        // Not permanent: an AP still starting can report 0 before its channel is set.
         return Reading(frequency, if (frequency == null) "unrecognized driver frequency" else null)
     }
 

@@ -720,14 +720,25 @@ class AapService : Service(), UsbReceiver.Listener {
     // Lifecycle
     // -------------------------------------------------------------------------
 
+    /** The service's foreground types; location only where Wi-Fi Direct needs it (see ForegroundLocationPolicy). */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun foregroundServiceTypes(): Int {
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        val fine = ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (ForegroundLocationPolicy.includeLocation(Build.VERSION.SDK_INT, fine)) {
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        }
+        return types
+    }
+
     override fun onCreate() {
         super.onCreate()
         AppLog.i("AapService creating...")
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(1, createNotification(),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                startForeground(1, createNotification(), foregroundServiceTypes())
             } else {
                 startForeground(1, createNotification())
             }
@@ -1895,8 +1906,7 @@ class AapService : Service(), UsbReceiver.Listener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(1, createNotification(),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                startForeground(1, createNotification(), foregroundServiceTypes())
             } else {
                 startForeground(1, createNotification())
             }
@@ -1988,6 +1998,12 @@ class AapService : Service(), UsbReceiver.Listener {
                     if (activeWifiMode != 3 || settings.wifiConnectionMode != 3) {
                         AppLog.i("AapService: Initializing Native AA mode before poke...")
                         initWifiMode(force = true)
+                    } else if (nativeTransport() != activeNativeTransport) {
+                        // The network route was changed (car hotspot <-> Wi-Fi Direct) without the
+                        // service being told. Without this, Connect kept the old route running and
+                        // the new one was never started.
+                        AppLog.i("AapService: Wireless route changed from $activeNativeTransport to ${nativeTransport()} — re-arming before the poke.")
+                        initWifiMode(force = true)
                     } else if (nativeAaHandshakeManager?.isActive() != true) {
                         // A completed handoff closes the AA listeners while leaving the manager
                         // running, and start() returns immediately on isRunning - so calling it here
@@ -2001,6 +2017,9 @@ class AapService : Service(), UsbReceiver.Listener {
                         AppLog.d("AapService: Already in Native AA mode, skipping re-init.")
                         // Just ensure servers are running if they were stopped for some reason
                         startWirelessServer()
+                        // A user exit stops the app hotspot while the listeners stay up; start()
+                        // republishes a running one, so this is safe either way.
+                        if (nativeTransport() == NativeTransport.LOCAL_HOTSPOT) localHotspotCredentialsProvider?.start()
                         nativeAaHandshakeManager?.start()
                     }
 
@@ -2033,6 +2052,11 @@ class AapService : Service(), UsbReceiver.Listener {
                     userExitedAA = false
                     userExitCooldownUntil = 0L
                     initWifiMode(force = true)
+                } else if (nativeAllowed && !sessionUp && activeWifiMode == 3 &&
+                    nativeTransport() != activeNativeTransport &&
+                    nativeAaHandshakeManager?.isAttemptInFlight() != true) {
+                    AppLog.i("AapService: Bluetooth auto-start — the wireless route changed from $activeNativeTransport to ${nativeTransport()}, re-arming on the new one.")
+                    initWifiMode()
                 }
             }
             ACTION_NEARBY_CONNECT         -> {
@@ -2597,6 +2621,16 @@ class AapService : Service(), UsbReceiver.Listener {
     fun triggerWifiDirectRefresh() {
         val mode = App.provide(this).settings.wifiConnectionMode
         if (mode != 3) return
+        if (activeWifiMode == 3 && nativeTransport() != activeNativeTransport) {
+            // The refresh below asks the route in the settings, but the one running is the route
+            // the service started with. Asking a Wi-Fi Direct manager that was never started is
+            // what produced "credential refresh abandoned - the manager was stopped" on every try.
+            // Re-arm on the new route instead; posted, because this is called from inside the
+            // Bluetooth handshake that the re-arm will stop.
+            AppLog.w("AapService: Wireless route is ${nativeTransport()} in settings but $activeNativeTransport is running — restarting wireless on the new route.")
+            android.os.Handler(android.os.Looper.getMainLooper()).post { initWifiMode() }
+            return
+        }
         if (nativeTransport() == NativeTransport.LOCAL_HOTSPOT) {
             localHotspotCredentialsProvider?.refresh()
         } else if (nativeTransport() == NativeTransport.HOTSPOT) {

@@ -68,11 +68,11 @@ android {
 
     defaultConfig {
         // Preserve upgrade compatibility and existing DiLink pairing/calibration.
-        applicationId = "com.andrerinas.headunitrevived"
+        applicationId = "com.blyd.auto"
         minSdk = 16
         targetSdk = 36
-        versionCode = 112
-        versionName = "0.3.12"
+        versionCode = 1
+        versionName = "1.0.0"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -161,8 +161,8 @@ android {
         }
 
         getByName("debug") {
-            applicationIdSuffix = ".bydhudtest"
-            versionNameSuffix = "-hud-test"
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
         }
     }
 

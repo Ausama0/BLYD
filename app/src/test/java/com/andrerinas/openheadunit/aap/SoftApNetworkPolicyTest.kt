@@ -221,6 +221,33 @@ class SoftApNetworkPolicyTest {
     }
 
     @Test
+    fun `Ethernet VLANs, DiLink 5_0 modem links and tethering links are not access points`() {
+        for (name in listOf("eth0.100", "eth1.2", "ETH0.7", "r_rmnet_data0", "r_rmnet_data12",
+            "bt-pan", "rndis", "rndis0", "usb", "usb0", "usb12")) {
+            assertFalse(name, SoftApNetworkPolicy.isApHost(iface(name)))
+        }
+        // The DiLink 5.0 shape: modem and VLAN links are up before the hotspot is.
+        val upstream = listOf(
+            iface("r_rmnet_data0", ipv4 = "10.72.44.51"),
+            iface("eth0.100", ipv4 = "192.168.8.2"),
+            iface("rndis0", ipv4 = "192.168.42.129"),
+            iface("bt-pan", ipv4 = "192.168.44.1")
+        )
+        assertNull(SoftApNetworkPolicy.pickApInterface(upstream))
+        assertEquals("ap0", SoftApNetworkPolicy.pickApInterface(upstream + iface("ap0"))?.name)
+    }
+
+    @Test
+    fun `the new exclusions do not swallow similar access point names`() {
+        // Exact shapes only: a vendor AP that merely starts with eth or usb stays usable.
+        for (name in listOf("eth_ap", "eth0ap", "usbap0", "rndis_ap")) {
+            assertTrue(name, SoftApNetworkPolicy.isApHost(iface(name)))
+        }
+        assertEquals("eth0.100", SoftApNetworkPolicy.pickApInterface(
+            listOf(iface("eth0.100")), namedInterface = "eth0.100")?.name)
+    }
+
+    @Test
     fun `a named hotspot waits until its own address exists without automatic fallback`() {
         val fallback = listOf(iface("eth0"), iface("wlan0"))
         assertNull(SoftApNetworkPolicy.pickApInterface(fallback, namedInterface = "ap0"))

@@ -31,6 +31,46 @@ object SoftApBssidPolicy {
             ?.let { normalise(it) }
             ?: ""
 
+    /** Which rung of [choose] answered. For the log only; [choose] alone decides the value. */
+    enum class Source { STATIC, SHELL, HARDWARE, IPV6, NONE }
+
+    /** The rung [choose] takes for the same arguments, by the same rules and in the same order. */
+    fun sourceOf(staticOverride: String?, shellMac: String?, hardwareAddress: String?, ipv6DerivedMac: String? = null): Source =
+        when {
+            isUsable(staticOverride) -> Source.STATIC
+            isUsable(shellMac) -> Source.SHELL
+            isUsable(hardwareAddress) -> Source.HARDWARE
+            isUsable(ipv6DerivedMac) -> Source.IPV6
+            else -> Source.NONE
+        }
+
+    /** [source] in words for a log line about [iface]. */
+    fun describe(source: Source, iface: String): String = when (source) {
+        Source.STATIC -> "static setting"
+        Source.SHELL -> "sysfs/ip link address of $iface"
+        Source.HARDWARE -> "hardware address of $iface"
+        Source.IPV6 -> "derived from $iface IPv6"
+        Source.NONE -> "none (no usable address on $iface)"
+    }
+
+    /**
+     * When a usable static setting disagrees with what the interface itself reports, the live
+     * address and where it came from; otherwise null. The static setting still wins in [choose]:
+     * this exists so a wrong one, which the phone will refuse, is said out loud.
+     */
+    fun staticMismatch(
+        staticOverride: String?,
+        shellMac: String?,
+        hardwareAddress: String?,
+        ipv6DerivedMac: String? = null
+    ): Pair<Source, String>? {
+        val static = staticOverride ?: return null
+        if (!isUsable(static)) return null
+        val live = choose(null, shellMac, hardwareAddress, ipv6DerivedMac)
+        if (live.isEmpty() || live == normalise(static)) return null
+        return sourceOf(null, shellMac, hardwareAddress, ipv6DerivedMac) to live
+    }
+
     /**
      * Whether [mac] is a real address.
      *
