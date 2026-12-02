@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Diagnostics screen: send the report to GitHub, or show a summary as a QR code -->
+    <string name="report_upload_instructions">Or send the report to BLYD\'s developers on GitHub. You sign in on your phone, and the report is uploaded as a secret gist on your GitHub account. No internet in the car? Show a short summary as a QR code and open the issue from your phone.</string>
+    <string name="send_report_github">Send to GitHub</string>
+    <string name="show_report_qr">Show as QR</string>
+    <string name="forget_github_sign_in">Forget GitHub sign-in</string>
+
+    <!-- The send dialog, which changes as it goes -->
+    <string name="report_upload_title">Send to GitHub</string>
+    <string name="report_upload_sign_in_title">Sign in to GitHub</string>
+    <string name="report_upload_checking_internet">Checking the internet connection…</string>
+    <string name="report_upload_preparing">Preparing the report…</string>
+    <string name="report_upload_contacting_github">Contacting GitHub…</string>
+    <string name="report_upload_uploading">Sending the report…</string>
+    <string name="report_upload_enter_code">On your phone, scan this, sign in to GitHub and enter the code. You only do this once.</string>
+    <string name="report_upload_or_open">Or open %1$s on your phone.</string>
+    <string name="report_upload_waiting">Waiting for the code to be entered…</string>
+    <string name="report_upload_not_set_up">Sending to GitHub is not set up in this build of BLYD.\n\nShow a short summary as a QR code instead, and open the issue from your phone.</string>
+    <string name="report_upload_no_internet">The car has no internet connection.\n\nConnect the car to the internet and try again, or show a short summary as a QR code and open the issue from your phone.</string>
+    <string name="report_upload_failed_title">Report not sent</string>
+    <string name="report_upload_report_failed">Could not read the report on this car. Try again, or save the report to a file instead.</string>
+    <string name="report_upload_code_expired">The code expired before it was entered. Try again to get a new code.</string>
+    <string name="report_upload_denied">The sign-in was cancelled on GitHub. Try again to send the report.</string>
+    <string name="report_upload_setup_problem">GitHub would not let this build of BLYD sign in (%1$s). Show the report as a QR code instead.</string>
+    <string name="report_upload_unexpected">GitHub gave an unexpected answer (%1$s). Try again in a few minutes.</string>
+    <string name="report_upload_sign_in_refused">GitHub did not accept the new sign-in. Try again to sign in once more.</string>
+    <string name="report_upload_rate_limited">GitHub is busy with too many requests. Wait a few minutes and try again.</string>
+    <string name="report_upload_refused">GitHub did not accept the report (%1$s). Try again, or show it as a QR code.</string>
+    <string name="report_upload_unreachable">Could not reach GitHub. Check the car\'s internet connection and try again.</string>
+    <string name="report_upload_retry">Try again</string>
+    <string name="report_upload_sent_title">Report sent</string>
+    <string name="report_upload_sent_message">Scan this to open the report on your phone. Then open an issue so the developers know about it.</string>
+    <string name="report_upload_open_issue">Open an issue</string>
+
+    <!-- The issue QR code -->
+    <string name="report_qr_title">Open an issue on your phone</string>
+    <string name="report_qr_message">Scan this with your phone. GitHub opens a new issue with a short summary of this report filled in. Add what happened, then submit it.</string>
+    <string name="report_qr_failed">Could not make the QR code.</string>
+    <string name="report_qr_description">QR code</string>
+
+    <!-- Forgetting the GitHub sign-in -->
+    <string name="forget_github_sign_in_title">Forget GitHub sign-in?</string>
+    <string name="forget_github_sign_in_message">BLYD will forget the GitHub sign-in on this car. To remove its access completely, open GitHub on your phone: Settings, Applications, Authorized OAuth Apps.</string>
+    <string name="forget_github_sign_in_confirm">Forget</string>
+    <string name="github_sign_in_forgotten">GitHub sign-in forgotten.</string>
+</resources>

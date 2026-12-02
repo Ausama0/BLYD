@@ -11,8 +11,12 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.DiagnosticExportStore
 import com.andrerinas.openheadunit.utils.DiagnosticReport
+import com.andrerinas.openheadunit.utils.report.GitHubReportAuthStore
+import com.andrerinas.openheadunit.utils.report.ReportQrDialog
+import com.andrerinas.openheadunit.utils.report.ReportUploadDialog
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -34,6 +38,38 @@ class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
             if (Build.VERSION.SDK_INT >= 29) export() else chooseLocation()
         }
         view.findViewById<View>(R.id.choose_diagnostic_location).setOnClickListener { chooseLocation() }
+        view.findViewById<View>(R.id.send_report_github).setOnClickListener {
+            ReportUploadDialog.show(this) { refreshGitHubSignIn() }
+        }
+        view.findViewById<View>(R.id.show_report_qr).setOnClickListener { ReportQrDialog.show(this) }
+        view.findViewById<View>(R.id.forget_github_sign_in).setOnClickListener { confirmForgetGitHubSignIn() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshGitHubSignIn()
+    }
+
+    /** The "Forget GitHub sign-in" button is there only while a sign-in is stored. */
+    private fun refreshGitHubSignIn() {
+        // Also called when a dialog closes, which can come after this screen is gone.
+        val context = context ?: return
+        val signedIn = GitHubReportAuthStore(context).isSignedIn
+        view?.findViewById<View>(R.id.forget_github_sign_in)?.visibility = if (signedIn) View.VISIBLE else View.GONE
+    }
+
+    private fun confirmForgetGitHubSignIn() {
+        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+            .setTitle(R.string.forget_github_sign_in_title)
+            .setMessage(R.string.forget_github_sign_in_message)
+            .setPositiveButton(R.string.forget_github_sign_in_confirm) { _, _ ->
+                GitHubReportAuthStore(requireContext()).forget()
+                AppLog.i("GitHubReport: GitHub sign-in forgotten on this unit")
+                refreshGitHubSignIn()
+                Toast.makeText(requireContext(), getString(R.string.github_sign_in_forgotten), Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
     private fun fileName() = "BLYD-report-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt"
     private fun chooseLocation() {

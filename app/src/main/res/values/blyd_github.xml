@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Client ID of the GitHub OAuth app that "Send to GitHub" signs in with (device flow, gist scope).
+        A client ID is public, not a secret; never put a client secret here. When this is empty the
+        Diagnostics screen says sending is not set up in this build, and offers the QR code instead.
+        The OAuth app needs "Enable Device Flow" ticked in its GitHub settings.
+    -->
+    <string name="github_oauth_client_id" translatable="false">Ov23liXhOWuB4KJEY3n9</string>
+</resources>

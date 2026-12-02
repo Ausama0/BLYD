@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_upload_instructions">أو أرسل التقرير إلى مطوري BLYD على GitHub. تسجّل الدخول من هاتفك، ويُرفع التقرير كـ gist سري في حسابك على GitHub. لا يوجد إنترنت في السيارة؟ اعرض ملخصاً قصيراً كرمز QR وافتح المشكلة من هاتفك.</string>
+    <string name="send_report_github">إرسال إلى GitHub</string>
+    <string name="show_report_qr">عرض كرمز QR</string>
+    <string name="forget_github_sign_in">نسيان تسجيل الدخول إلى GitHub</string>
+
+    <string name="report_upload_title">إرسال إلى GitHub</string>
+    <string name="report_upload_sign_in_title">تسجيل الدخول إلى GitHub</string>
+    <string name="report_upload_checking_internet">جارٍ التحقق من الاتصال بالإنترنت…</string>
+    <string name="report_upload_preparing">جارٍ تجهيز التقرير…</string>
+    <string name="report_upload_contacting_github">جارٍ الاتصال بـ GitHub…</string>
+    <string name="report_upload_uploading">جارٍ إرسال التقرير…</string>
+    <string name="report_upload_enter_code">على هاتفك، امسح رمز QR هذا، وسجّل الدخول إلى GitHub، ثم أدخل الرمز. لن تحتاج إلى ذلك إلا مرة واحدة.</string>
+    <string name="report_upload_or_open">أو افتح %1$s على هاتفك.</string>
+    <string name="report_upload_waiting">في انتظار إدخال الرمز…</string>
+    <string name="report_upload_not_set_up">الإرسال إلى GitHub غير مُعدّ في هذا الإصدار من BLYD.\n\nاعرض ملخصاً قصيراً كرمز QR بدلاً من ذلك، وافتح المشكلة من هاتفك.</string>
+    <string name="report_upload_no_internet">لا يوجد اتصال بالإنترنت في السيارة.\n\nصِل السيارة بالإنترنت وحاول مجدداً، أو اعرض ملخصاً قصيراً كرمز QR وافتح المشكلة من هاتفك.</string>
+    <string name="report_upload_failed_title">لم يُرسَل التقرير</string>
+    <string name="report_upload_report_failed">تعذرت قراءة التقرير في هذه السيارة. حاول مجدداً، أو احفظ التقرير في ملف بدلاً من ذلك.</string>
+    <string name="report_upload_code_expired">انتهت صلاحية الرمز قبل إدخاله. حاول مجدداً للحصول على رمز جديد.</string>
+    <string name="report_upload_denied">أُلغي تسجيل الدخول على GitHub. حاول مجدداً لإرسال التقرير.</string>
+    <string name="report_upload_setup_problem">لم يسمح GitHub لهذا الإصدار من BLYD بتسجيل الدخول (%1$s). اعرض التقرير كرمز QR بدلاً من ذلك.</string>
+    <string name="report_upload_unexpected">أعاد GitHub رداً غير متوقع (%1$s). حاول مجدداً بعد بضع دقائق.</string>
+    <string name="report_upload_sign_in_refused">لم يقبل GitHub تسجيل الدخول الجديد. حاول مجدداً لتسجيل الدخول مرة أخرى.</string>
+    <string name="report_upload_rate_limited">يتلقى GitHub طلبات كثيرة حالياً. انتظر بضع دقائق ثم حاول مجدداً.</string>
+    <string name="report_upload_refused">لم يقبل GitHub التقرير (%1$s). حاول مجدداً، أو اعرضه كرمز QR.</string>
+    <string name="report_upload_unreachable">تعذر الوصول إلى GitHub. تحقق من اتصال السيارة بالإنترنت وحاول مجدداً.</string>
+    <string name="report_upload_retry">إعادة المحاولة</string>
+    <string name="report_upload_sent_title">تم إرسال التقرير</string>
+    <string name="report_upload_sent_message">امسح هذا الرمز لفتح التقرير على هاتفك، ثم افتح مشكلة ليعرف المطورون بها.</string>
+    <string name="report_upload_open_issue">فتح مشكلة</string>
+
+    <string name="report_qr_title">افتح مشكلة من هاتفك</string>
+    <string name="report_qr_message">امسح هذا الرمز بهاتفك. سيفتح GitHub مشكلة جديدة فيها ملخص قصير لهذا التقرير. أضف ما حدث، ثم أرسلها.</string>
+    <string name="report_qr_failed">تعذر إنشاء رمز QR.</string>
+    <string name="report_qr_description">رمز QR</string>
+
+    <string name="forget_github_sign_in_title">نسيان تسجيل الدخول إلى GitHub؟</string>
+    <string name="forget_github_sign_in_message">سينسى BLYD تسجيل الدخول إلى GitHub في هذه السيارة. لإزالة وصوله بالكامل، افتح GitHub على هاتفك: Settings ثم Applications ثم Authorized OAuth Apps.</string>
+    <string name="forget_github_sign_in_confirm">نسيان</string>
+    <string name="github_sign_in_forgotten">تم نسيان تسجيل الدخول إلى GitHub.</string>
+</resources>

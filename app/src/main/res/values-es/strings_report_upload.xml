@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_upload_instructions">O envía el informe a los desarrolladores de BLYD en GitHub. Inicias sesión desde tu teléfono y el informe se sube como un gist secreto en tu cuenta de GitHub. ¿El coche no tiene internet? Muestra un resumen breve como código QR y abre el issue desde tu teléfono.</string>
+    <string name="send_report_github">Enviar a GitHub</string>
+    <string name="show_report_qr">Mostrar como QR</string>
+    <string name="forget_github_sign_in">Olvidar la sesión de GitHub</string>
+
+    <string name="report_upload_title">Enviar a GitHub</string>
+    <string name="report_upload_sign_in_title">Iniciar sesión en GitHub</string>
+    <string name="report_upload_checking_internet">Comprobando la conexión a internet…</string>
+    <string name="report_upload_preparing">Preparando el informe…</string>
+    <string name="report_upload_contacting_github">Conectando con GitHub…</string>
+    <string name="report_upload_uploading">Enviando el informe…</string>
+    <string name="report_upload_enter_code">En tu teléfono, escanea esto, inicia sesión en GitHub e introduce el código. Solo tienes que hacerlo una vez.</string>
+    <string name="report_upload_or_open">O abre %1$s en tu teléfono.</string>
+    <string name="report_upload_waiting">Esperando a que se introduzca el código…</string>
+    <string name="report_upload_not_set_up">El envío a GitHub no está configurado en esta versión de BLYD.\n\nMuestra un resumen breve como código QR y abre el issue desde tu teléfono.</string>
+    <string name="report_upload_no_internet">El coche no tiene conexión a internet.\n\nConecta el coche a internet y vuelve a intentarlo, o muestra un resumen breve como código QR y abre el issue desde tu teléfono.</string>
+    <string name="report_upload_failed_title">Informe no enviado</string>
+    <string name="report_upload_report_failed">No se pudo leer el informe en este coche. Vuelve a intentarlo o guarda el informe en un archivo.</string>
+    <string name="report_upload_code_expired">El código caducó antes de introducirse. Vuelve a intentarlo para obtener uno nuevo.</string>
+    <string name="report_upload_denied">Se canceló el inicio de sesión en GitHub. Vuelve a intentarlo para enviar el informe.</string>
+    <string name="report_upload_setup_problem">GitHub no permitió iniciar sesión a esta versión de BLYD (%1$s). Muestra el informe como código QR.</string>
+    <string name="report_upload_unexpected">GitHub dio una respuesta inesperada (%1$s). Vuelve a intentarlo en unos minutos.</string>
+    <string name="report_upload_sign_in_refused">GitHub no aceptó el nuevo inicio de sesión. Vuelve a intentarlo para iniciar sesión otra vez.</string>
+    <string name="report_upload_rate_limited">GitHub está recibiendo demasiadas solicitudes. Espera unos minutos y vuelve a intentarlo.</string>
+    <string name="report_upload_refused">GitHub no aceptó el informe (%1$s). Vuelve a intentarlo o muéstralo como código QR.</string>
+    <string name="report_upload_unreachable">No se pudo contactar con GitHub. Comprueba la conexión a internet del coche y vuelve a intentarlo.</string>
+    <string name="report_upload_retry">Reintentar</string>
+    <string name="report_upload_sent_title">Informe enviado</string>
+    <string name="report_upload_sent_message">Escanea esto para abrir el informe en tu teléfono. Después abre un issue para que los desarrolladores lo vean.</string>
+    <string name="report_upload_open_issue">Abrir un issue</string>
+
+    <string name="report_qr_title">Abre un issue desde tu teléfono</string>
+    <string name="report_qr_message">Escanea esto con tu teléfono. GitHub abre un issue nuevo con un resumen breve de este informe ya escrito. Añade lo que pasó y envíalo.</string>
+    <string name="report_qr_failed">No se pudo crear el código QR.</string>
+    <string name="report_qr_description">Código QR</string>
+
+    <string name="forget_github_sign_in_title">¿Olvidar la sesión de GitHub?</string>
+    <string name="forget_github_sign_in_message">BLYD olvidará la sesión de GitHub en este coche. Para retirarle el acceso por completo, abre GitHub en tu teléfono: Settings, Applications, Authorized OAuth Apps.</string>
+    <string name="forget_github_sign_in_confirm">Olvidar</string>
+    <string name="github_sign_in_forgotten">Sesión de GitHub olvidada.</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_upload_instructions">Или отправьте отчёт разработчикам BLYD на GitHub. Вы входите в GitHub с телефона, а отчёт загружается как секретный gist в вашу учётную запись GitHub. В автомобиле нет интернета? Покажите краткую сводку в виде QR-кода и создайте обращение с телефона.</string>
+    <string name="send_report_github">Отправить на GitHub</string>
+    <string name="show_report_qr">Показать как QR</string>
+    <string name="forget_github_sign_in">Забыть вход в GitHub</string>
+
+    <string name="report_upload_title">Отправить на GitHub</string>
+    <string name="report_upload_sign_in_title">Вход в GitHub</string>
+    <string name="report_upload_checking_internet">Проверка подключения к интернету…</string>
+    <string name="report_upload_preparing">Подготовка отчёта…</string>
+    <string name="report_upload_contacting_github">Связь с GitHub…</string>
+    <string name="report_upload_uploading">Отправка отчёта…</string>
+    <string name="report_upload_enter_code">На телефоне отсканируйте этот код, войдите в GitHub и введите код. Это нужно сделать только один раз.</string>
+    <string name="report_upload_or_open">Или откройте %1$s на телефоне.</string>
+    <string name="report_upload_waiting">Ожидание ввода кода…</string>
+    <string name="report_upload_not_set_up">Отправка на GitHub не настроена в этой сборке BLYD.\n\nПокажите краткую сводку в виде QR-кода и создайте обращение с телефона.</string>
+    <string name="report_upload_no_internet">В автомобиле нет подключения к интернету.\n\nПодключите автомобиль к интернету и повторите попытку или покажите краткую сводку в виде QR-кода и создайте обращение с телефона.</string>
+    <string name="report_upload_failed_title">Отчёт не отправлен</string>
+    <string name="report_upload_report_failed">Не удалось прочитать отчёт на этом автомобиле. Повторите попытку или сохраните отчёт в файл.</string>
+    <string name="report_upload_code_expired">Срок действия кода истёк до его ввода. Повторите попытку, чтобы получить новый код.</string>
+    <string name="report_upload_denied">Вход в GitHub был отменён. Повторите попытку, чтобы отправить отчёт.</string>
+    <string name="report_upload_setup_problem">GitHub не разрешил этой сборке BLYD выполнить вход (%1$s). Покажите отчёт в виде QR-кода.</string>
+    <string name="report_upload_unexpected">GitHub дал неожиданный ответ (%1$s). Повторите попытку через несколько минут.</string>
+    <string name="report_upload_sign_in_refused">GitHub не принял новый вход. Повторите попытку, чтобы войти ещё раз.</string>
+    <string name="report_upload_rate_limited">GitHub сейчас получает слишком много запросов. Подождите несколько минут и повторите попытку.</string>
+    <string name="report_upload_refused">GitHub не принял отчёт (%1$s). Повторите попытку или покажите его в виде QR-кода.</string>
+    <string name="report_upload_unreachable">Не удалось связаться с GitHub. Проверьте подключение автомобиля к интернету и повторите попытку.</string>
+    <string name="report_upload_retry">Повторить</string>
+    <string name="report_upload_sent_title">Отчёт отправлен</string>
+    <string name="report_upload_sent_message">Отсканируйте этот код, чтобы открыть отчёт на телефоне. Затем создайте обращение, чтобы разработчики о нём узнали.</string>
+    <string name="report_upload_open_issue">Создать обращение</string>
+
+    <string name="report_qr_title">Создайте обращение с телефона</string>
+    <string name="report_qr_message">Отсканируйте этот код телефоном. GitHub откроет новое обращение с уже заполненной краткой сводкой этого отчёта. Опишите, что произошло, и отправьте его.</string>
+    <string name="report_qr_failed">Не удалось создать QR-код.</string>
+    <string name="report_qr_description">QR-код</string>
+
+    <string name="forget_github_sign_in_title">Забыть вход в GitHub?</string>
+    <string name="forget_github_sign_in_message">BLYD забудет вход в GitHub на этом автомобиле. Чтобы полностью отозвать доступ, откройте GitHub на телефоне: Settings, Applications, Authorized OAuth Apps.</string>
+    <string name="forget_github_sign_in_confirm">Забыть</string>
+    <string name="github_sign_in_forgotten">Вход в GitHub забыт.</string>
+</resources>
