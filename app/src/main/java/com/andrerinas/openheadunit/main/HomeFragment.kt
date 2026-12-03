@@ -110,7 +110,7 @@ class HomeFragment : Fragment() {
         val ctx = requireContext()
         val ok = ContextCompat.getColor(ctx, R.color.da_accent)
         val muted = ContextCompat.getColor(ctx, R.color.da_muted)
-        val bad = ContextCompat.getColor(ctx, android.R.color.holo_orange_light)
+        val bad = ContextCompat.getColor(ctx, R.color.bl_warning)
         val steps = root.findViewById<LinearLayout>(R.id.wireless_steps)
         steps.removeAllViews()
         for (step in WirelessStatus.Step.values()) {

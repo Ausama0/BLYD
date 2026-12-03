@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A thin line along the top edge, to separate the checklist inside the wireless card. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:bottom="-2dp" android:left="-2dp" android:right="-2dp">
+        <shape><stroke android:width="1dp" android:color="@color/da_border"/><solid android:color="@android:color/transparent"/></shape>
+    </item>
+</layer-list>

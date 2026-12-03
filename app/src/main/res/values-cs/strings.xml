@@ -151,9 +151,9 @@
     <string name="usb_auto_connect">Auto-connect USB</string>
     <string name="usb_auto_connect_description">Automatically connect to a known USB device when the application is opened.</string>
     <string name="auto_start_bt_label">Automaticky spustit při Bluetooth</string>
-    <string name="auto_start_bt_description">Automaticky otevřít Open Headunit při připojení konkrétního Bluetooth zařízení.</string>
+    <string name="auto_start_bt_description">Automaticky otevřít BLYD při připojení konkrétního Bluetooth zařízení.</string>
     <string name="auto_start_wifi_label">Automatické spuštění přes Wi-Fi</string>
-    <string name="auto_start_wifi_description">Automaticky otevřít Open Headunit při připojení k určité Wi-Fi síti (SSID).</string>
+    <string name="auto_start_wifi_description">Automaticky otevřít BLYD při připojení k určité Wi-Fi síti (SSID).</string>
     <string name="auto_start_wifi_ssid_label">SSID Wi-Fi</string>
     <string name="auto_start_wifi_ssid_description">Připojovat se pouze při spojení s touto Wi-Fi sítí (SSID)</string>
     <string name="auto_start_wifi_warning">Zastaralá funkce: na Androidu 8+ může kvůli omezením na pozadí fungovat nespolehlivě. Ujistěte se, že aplikace je vyloučena z optimalizace baterie.</string>
@@ -178,7 +178,7 @@
     <string name="bt_permission_denied_title">Vyžadováno oprávnění Bluetooth</string>
     <string name="bt_permission_denied_message">Pro výběr spárovaných zařízení je vyžadováno oprávnění Bluetooth. Povolte ho prosím v nastavení aplikace.</string>
     <string name="overlay_permission_title">Oprávnění pro spuštění na pozadí</string>
-    <string name="overlay_permission_description">Pro automatické otevření Open Headunit při připojení Bluetooth povolte prosím oprávnění \"Zobrazit přes ostatní aplikace\" na další obrazovce.</string>
+    <string name="overlay_permission_description">Pro automatické otevření BLYD při připojení Bluetooth povolte prosím oprávnění \"Zobrazit přes ostatní aplikace\" na další obrazovce.</string>
     <string name="open_settings">Nastavení</string>
     <string name="wireless_connection_settings">Bezdrátové připojení</string>
     <string name="right_hand_drive">Pravostranné řízení</string>
@@ -258,9 +258,9 @@
     <!-- Info Settings -->
     <string name="category_info">Informace</string>
     <string name="about">O aplikaci a podpora</string>
-    <string name="about_description">Získat více informací o Open Headunit</string>
+    <string name="about_description">Získat více informací o BLYD</string>
     <string name="version">Verze</string>
-    <string name="about_title">O aplikaci Open Headunit</string>
+    <string name="about_title">O aplikaci BLYD</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -271,7 +271,7 @@
         <b>1. Věnujte se řízení</b><br/>
         Ovládání tohoto softwaru během jízdy může být rozptylující a nebezpečné. Vždy upřednostňujte bezpečnou jízdu a dodržujte všechny místní dopravní předpisy. Tuto aplikaci používejte pouze tehdy, když je to bezpečné.<br/><br/>
         <b>2. Omezení odpovědnosti</b><br/>
-        Open Headunit je poskytován „tak jak je“, bez záruky jakéhokoli druhu. Vývojáři nenesou žádnou odpovědnost za nehody, poškození vašeho vozidla/zařízení ani právní následky vyplývající z používání tohoto softwaru.<br/><br/>
+        BLYD je poskytován „tak jak je“, bez záruky jakéhokoli druhu. Vývojáři nenesou žádnou odpovědnost za nehody, poškození vašeho vozidla/zařízení ani právní následky vyplývající z používání tohoto softwaru.<br/><br/>
         <b>3. Žádná spojitost</b><br/>
         Tento projekt je nezávislá open-source iniciativa a není spojen se společností Google LLC ani značkou Android Auto, není jimi podporován ani s nimi nijak nesouvisí.
     ]]></string>
@@ -317,7 +317,7 @@
     <string name="connection_interrupted">Spojení ztraceno</string>
     <string name="connection_interrupted_detail">Opětovné připojování…</string>
     <string name="wifi_disconnect_toast">Android Auto odpojeno: Pokud používáte bezdrátové AA, vypněte \"Přepínání mezi sítěmi\" nebo \"Zrychlení sítě\" v nastavení WiFi telefonu</string>
-    <string name="notification_service_running">Open Headunit je spuštěna</string>
+    <string name="notification_service_running">BLYD je spuštěna</string>
     <string name="notification_projection_active">Android Auto je promítáno</string>
     <string name="shortcut_connect_title">Připojit</string>
     <string name="shortcut_connect_desc">Připojit k poslednímu známému zařízení</string>
@@ -565,7 +565,7 @@
     <string name="settings_backup_saved_to">Záloha nastavení uložena do:\n%1$s</string>
     <string name="share_settings_backup">Sdílet zálohu nastavení</string>
     <string name="import_settings">Importovat nastavení</string>
-    <string name="import_settings_description">Obnovit nastavení ze zálohy Open Headunit</string>
+    <string name="import_settings_description">Obnovit nastavení ze zálohy BLYD</string>
     <string name="import_settings_app_folder">Importovat ze složky záloh aplikace</string>
     <string name="import_settings_downloads">Importovat ze Stažených souborů</string>
     <string name="import_settings_choose_file">Vyberte soubor zálohy</string>
@@ -573,8 +573,8 @@
     <string name="settings_imported">Nastavení importováno: %1$d použito, %2$d přeskočeno</string>
     <string name="settings_import_failed">Import nastavení selhal: %1$s</string>
     <string name="no_settings_backups_title">Žádné zálohy nenalezeny</string>
-    <string name="no_settings_backups_message">Ve složce záloh aplikace nebyly nalezeny žádné zálohy Open Headunit. Nejprve exportujte zálohu a poté ji odtud importujte.</string>
-    <string name="no_settings_backups_downloads_message">Ve Stažených souborech nebyly nalezeny žádné zálohy Open Headunit. Nejprve exportujte zálohu do Stažených souborů a poté ji odtud importujte.</string>
+    <string name="no_settings_backups_message">Ve složce záloh aplikace nebyly nalezeny žádné zálohy BLYD. Nejprve exportujte zálohu a poté ji odtud importujte.</string>
+    <string name="no_settings_backups_downloads_message">Ve Stažených souborech nebyly nalezeny žádné zálohy BLYD. Nejprve exportujte zálohu do Stažených souborů a poté ji odtud importujte.</string>
     <string name="no_file_picker_title">Není k dispozici výběr souborů</string>
     <string name="no_file_picker_message">Toto zařízení nemá kompatibilní výběr souborů. Místo toho můžete použít Stažené soubory nebo složku záloh aplikace.</string>
     <string name="storage_permission_denied_backup">Oprávnění k úložišti zamítnuto. Stažené soubory nebylo možné použít.</string>
@@ -670,7 +670,7 @@
     <string name="onb_next">Další</string>
     <string name="onb_skip">Přeskočit</string>
     <string name="onb_ready_finish">Dokončit</string>
-    <string name="onb_welcome_title">Vítejte v Open Headunit</string>
+    <string name="onb_welcome_title">Vítejte v BLYD</string>
     <string name="onb_welcome_body">Toto rychlé nastavení prohlédne vaše zařízení a vybere pro vás nejlepší nastavení videa, displeje a nočního režimu. Vše můžete později změnit v Nastavení.</string>
     <string name="onb_safety_title">Bezpečnost především</string>
     <string name="onb_safety_accept">Přečetl/a jsem si podmínky a souhlasím s nimi</string>
@@ -788,7 +788,7 @@
     <string name="support_rules_connection_title">Řekněte, jak se připojujete</string>
     <string name="support_rules_connection_desc">USB kabel, bezdrátový USB adaptér, WiFi Direct, WiFi (headunit server) nebo Self Mode. Pokud jde o bezdrátové připojení, uveďte model adaptéru nebo donglu.</string>
     <string name="support_rules_appversion_title">Uveďte verzi aplikace</string>
-    <string name="support_rules_appversion_desc">Verzi Open Headunit najdete na obrazovce O aplikaci a podpora.</string>
+    <string name="support_rules_appversion_desc">Verzi BLYD najdete na obrazovce O aplikaci a podpora.</string>
     <string name="support_rules_logs_title">Přiložte protokoly, hned po tom, co se to stane</string>
     <string name="support_rules_logs_desc">V Nastavení přejděte na záložku Pokročilé, v sekci Ladění zapněte Režim ladění, zopakujte problém a hned poté klepněte na Exportovat protokoly, aby protokol zachytil okamžik selhání, a ne jen start. Přiložte tento soubor k hlášení.</string>
     <string name="support_rules_search_title">Žádné duplicity</string>
@@ -807,7 +807,7 @@
     <string name="rename_notice_message">Headunit Revived díky vám roste a stává se z něj něco vlastního: Open Headunit. Nový název zavádíme postupně během dalších aktualizací, takže na některých místech můžete ještě chvíli vidět starý název.\n\nStejná aplikace, stejní lidé za ní a všechna vaše nastavení zůstávají přesně tak, jak jsou.</string>
     <string name="rename_notice_button">Rozumím</string>
 
-    <string name="onb_vehicle_help_sideload">Picking a real car brand also shows that brand\'s logo on the Android Auto exit button, but Android Auto then stops listing apps you installed from outside the Play Store. Keep \"Google\" or \"Open Headunit\" if you use those apps.</string>
+    <string name="onb_vehicle_help_sideload">Picking a real car brand also shows that brand\'s logo on the Android Auto exit button, but Android Auto then stops listing apps you installed from outside the Play Store. Keep \"Google\" or \"BLYD\" if you use those apps.</string>
     <string-array name="vehicle_brands">
         <item>Google</item>
         <item>Android</item>
@@ -865,8 +865,8 @@
     <string name="github_issues_url">https://github.com/Ausama0/BLYD/issues</string>
     <string name="support_rules_english_title">All posts in English</string>
     <string name="boot_loop_paused_title">Wireless start-up paused</string>
-    <string name="boot_loop_paused_generic">This device restarted three times in a row shortly after Open Headunit started wireless, so wireless was left off this time. USB still works. Open the app to turn it back on.</string>
-    <string name="boot_loop_paused_native_wifi_direct">This device restarted three times in a row shortly after Open Headunit started wireless, so wireless was left off this time. On some head units the WiFi chipset takes the whole system down when a phone joins a WiFi Direct network. Try switching Android Auto mode to the head unit hotspot. USB still works.</string>
+    <string name="boot_loop_paused_generic">This device restarted three times in a row shortly after BLYD started wireless, so wireless was left off this time. USB still works. Open the app to turn it back on.</string>
+    <string name="boot_loop_paused_native_wifi_direct">This device restarted three times in a row shortly after BLYD started wireless, so wireless was left off this time. On some head units the WiFi chipset takes the whole system down when a phone joins a WiFi Direct network. Try switching Android Auto mode to the head unit hotspot. USB still works.</string>
     <string name="vehicle_make_hint">A real car brand shows that brand\'s logo on the Android Auto exit button, but Android Auto then stops listing apps installed from outside the Play Store. Set it back to \"Google\" to get those apps listed again.</string>
     <string name="external_bt_nativeaa">Native Wireless cannot work on this head unit</string>
     <string name="external_bt_nativeaa_desc">This head unit uses its own Bluetooth module (%1$s) instead of the one Android exposes to apps. Your phone pairs with that module, so anything this app sends over Bluetooth never reaches it — the connection will look like it is working and then stall.\n\nThis is a hardware limitation and cannot be worked around from the app. Please use USB, or the \"Wireless Helper\" or \"Auto (Headunit Server)\" mode, which do not need the Bluetooth handshake.</string>

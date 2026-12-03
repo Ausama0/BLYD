@@ -1,16 +1,43 @@
 <resources>
 
-    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- BLYD: always dark. The icon's navy, lighter navy surfaces, white text and one mint accent.
+         Every Material component reads these, so dialogs, cards, switches and the setup wizard all
+         match without restyling each screen. -->
+    <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowBackground">@drawable/bg</item>
         <item name="android:windowTranslucentNavigation">false</item>
         <item name="android:windowTranslucentStatus">false</item>
-        <item name="colorPrimary">@color/brand_teal</item>
-        <item name="colorSecondary">@color/brand_teal</item>
-        <item name="colorAccent">@color/brand_teal</item>
-        <item name="android:colorAccent">@color/brand_teal</item>
+        <item name="android:statusBarColor">@color/da_background</item>
+        <item name="android:navigationBarColor">@color/da_background</item>
+        <item name="android:colorBackground">@color/da_background</item>
+        <item name="colorPrimary">@color/da_accent</item>
+        <item name="colorOnPrimary">@color/da_background</item>
+        <item name="colorPrimaryContainer">@color/bl_surface_raised</item>
+        <item name="colorOnPrimaryContainer">@color/da_text</item>
+        <item name="colorSecondary">@color/da_accent</item>
+        <item name="colorOnSecondary">@color/da_background</item>
+        <item name="colorSecondaryContainer">@color/bl_surface_raised</item>
+        <item name="colorOnSecondaryContainer">@color/da_text</item>
+        <item name="colorTertiary">@color/da_accent</item>
+        <item name="colorSurface">@color/da_background</item>
+        <item name="colorOnSurface">@color/da_text</item>
+        <item name="colorSurfaceVariant">@color/da_surface</item>
+        <item name="colorOnSurfaceVariant">@color/da_muted</item>
+        <item name="colorSurfaceContainerLowest">@color/da_background</item>
+        <item name="colorSurfaceContainerLow">@color/da_surface</item>
+        <item name="colorSurfaceContainer">@color/da_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/da_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/bl_surface_raised</item>
+        <item name="colorOutline">@color/da_border</item>
+        <item name="colorOutlineVariant">@color/da_border</item>
+        <item name="colorError">@color/bl_warning</item>
+        <item name="colorAccent">@color/da_accent</item>
+        <item name="android:colorAccent">@color/da_accent</item>
+        <item name="android:textColorPrimary">@color/da_text</item>
+        <item name="android:textColorSecondary">@color/da_muted</item>
         <item name="android:dialogTheme">@style/DarkAlertDialog</item>
         <item name="android:alertDialogTheme">@style/DarkAlertDialog</item>
         <item name="materialAlertDialogTheme">@style/DarkAlertDialog</item>
@@ -110,7 +137,7 @@
         <item name="android:textSize">22sp</item>
     </style>
 
-    <style name="SafetyDialogTheme" parent="Theme.Material3.DayNight.Dialog">
+    <style name="SafetyDialogTheme" parent="Theme.Material3.Dark.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
     </style>

@@ -151,9 +151,9 @@
     <string name="usb_auto_connect">Автоподключение USB</string>
     <string name="usb_auto_connect_description">Автоматически подключаться к известному USB-устройству при запуске приложения.</string>
     <string name="auto_start_bt_label">Автозапуск при Bluetooth</string>
-    <string name="auto_start_bt_description">Автоматически открывать Open Headunit при подключении определенного Bluetooth-устройства.</string>
+    <string name="auto_start_bt_description">Автоматически открывать BLYD при подключении определенного Bluetooth-устройства.</string>
     <string name="auto_start_wifi_label">Автозапуск при Wi‑Fi</string>
-    <string name="auto_start_wifi_description">Автоматически открывать Open Headunit при подключении к определенной Wi‑Fi сети (SSID).</string>
+    <string name="auto_start_wifi_description">Автоматически открывать BLYD при подключении к определенной Wi‑Fi сети (SSID).</string>
     <string name="auto_start_wifi_ssid_label">SSID Wi‑Fi</string>
     <string name="auto_start_wifi_ssid_description">Подключаться только при подключении к этой Wi‑Fi сети (SSID)</string>
     <string name="auto_start_wifi_warning">Устаревшая функция: может работать нестабильно на Android 8+ из-за фоновых ограничений. Убедитесь, что приложение исключено из оптимизации батареи.</string>
@@ -178,7 +178,7 @@
     <string name="bt_permission_denied_title">Требуется разрешение Bluetooth</string>
     <string name="bt_permission_denied_message">Разрешение Bluetooth необходимо для выбора сопряжённых устройств. Предоставьте его в настройках приложения.</string>
     <string name="overlay_permission_title">Разрешение на запуск в фоне</string>
-    <string name="overlay_permission_description">Чтобы Open Headunit мог автоматически открываться при подключении Bluetooth, включите разрешение \"Показывать поверх других приложений\" на следующем экране.</string>
+    <string name="overlay_permission_description">Чтобы BLYD мог автоматически открываться при подключении Bluetooth, включите разрешение \"Показывать поверх других приложений\" на следующем экране.</string>
     <string name="open_settings">Настройки</string>
     <string name="wireless_connection_settings">Беспроводное соединение</string>
     <string name="right_hand_drive">Праворульный автомобиль</string>
@@ -271,9 +271,9 @@
     <!-- Info Settings -->
     <string name="category_info">Информация</string>
     <string name="about">Справка и поддержка</string>
-    <string name="about_description">Узнать больше о Open Headunit</string>
+    <string name="about_description">Узнать больше о BLYD</string>
     <string name="version">Версия</string>
-    <string name="about_title">О Open Headunit</string>
+    <string name="about_title">О BLYD</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -284,7 +284,7 @@
         <b>1. Cосредоточьтесь на вождении</b><br/>
         Использование этого ПО за рулем может отвлекать и быть опасным. Всегда отдавайте приоритет безопасному вождению и соблюдайте все правила дорожного движения. Используйте это приложение только тогда, когда это безопасно.<br/><br/>
         <b>2. Отказ от ответственности</b><br/>
-        Open Headunit предоставляется «как есть» без каких-либо гарантий. Разработчики не несут ответственности за несчастные случаи, повреждения транспортного средства/устройства или юридические последствия, возникающие в результате использования этого ПО.<br/><br/>
+        BLYD предоставляется «как есть» без каких-либо гарантий. Разработчики не несут ответственности за несчастные случаи, повреждения транспортного средства/устройства или юридические последствия, возникающие в результате использования этого ПО.<br/><br/>
         <b>3. Отсутствие аффилированности</b><br/>
         Этот проект является независимой инициативой с открытым исходным кодом и никак не связан с Google LLC или брендом Android Auto.
     ]]></string>
@@ -331,7 +331,7 @@
     <string name="connection_interrupted">Соединение потеряно</string>
     <string name="connection_interrupted_detail">Повторное подключение…</string>
     <string name="wifi_disconnect_toast">Android Auto отключён: При беспроводном AA отключите \"Переключение между сетями\" или \"Ускорение сети\" в настройках Wi‑Fi телефона</string>
-    <string name="notification_service_running">Open Headunit запущен</string>
+    <string name="notification_service_running">BLYD запущен</string>
     <string name="notification_projection_active">Трансляция Android Auto активна</string>
     <string name="shortcut_connect_title">Подключить</string>
     <string name="shortcut_connect_desc">Подключиться к последнему устройству</string>
@@ -579,7 +579,7 @@
     <string name="settings_backup_saved_to">Резервная копия настроек сохранена в:\n%1$s</string>
     <string name="share_settings_backup">Поделиться резервной копией</string>
     <string name="import_settings">Импорт настроек</string>
-    <string name="import_settings_description">Восстановить настройки из резервной копии Open Headunit</string>
+    <string name="import_settings_description">Восстановить настройки из резервной копии BLYD</string>
     <string name="import_settings_app_folder">Импорт из папки резервных копий приложения</string>
     <string name="import_settings_downloads">Импорт из Загрузок</string>
     <string name="import_settings_choose_file">Выбрать файл резервной копии</string>
@@ -587,8 +587,8 @@
     <string name="settings_imported">Настройки импортированы: %1$d применено, %2$d пропущено</string>
     <string name="settings_import_failed">Не удалось импортировать настройки: %1$s</string>
     <string name="no_settings_backups_title">Резервные копии не найдены</string>
-    <string name="no_settings_backups_message">В папке резервных копий приложения не найдено резервных копий Open Headunit. Сначала экспортируйте резервную копию, затем импортируйте её отсюда.</string>
-    <string name="no_settings_backups_downloads_message">В Загрузках не найдено резервных копий Open Headunit. Сначала экспортируйте копию в Загрузки, затем импортируйте её отсюда.</string>
+    <string name="no_settings_backups_message">В папке резервных копий приложения не найдено резервных копий BLYD. Сначала экспортируйте резервную копию, затем импортируйте её отсюда.</string>
+    <string name="no_settings_backups_downloads_message">В Загрузках не найдено резервных копий BLYD. Сначала экспортируйте копию в Загрузки, затем импортируйте её отсюда.</string>
     <string name="no_file_picker_title">Выбор файлов недоступен</string>
     <string name="no_file_picker_message">На этом устройстве нет совместимого выбора файлов. Вы можете использовать Загрузки или папку резервных копий приложения.</string>
     <string name="storage_permission_denied_backup">В доступе к хранилищу отказано. Не удалось использовать Загрузки.</string>
@@ -681,7 +681,7 @@
     <string name="onb_next">Далее</string>
     <string name="onb_skip">Пропустить</string>
     <string name="onb_ready_finish">Готово</string>
-    <string name="onb_welcome_title">Добро пожаловать в Open Headunit</string>
+    <string name="onb_welcome_title">Добро пожаловать в BLYD</string>
     <string name="onb_welcome_body">Эта быстрая настройка проверит ваше устройство и подберёт оптимальные параметры видео, экрана и ночного режима. Вы можете изменить всё это позже в настройках.</string>
     <string name="onb_safety_title">Безопасность прежде всего</string>
     <string name="onb_safety_accept">Я прочитал(а) и принимаю условия</string>
@@ -799,7 +799,7 @@
     <string name="support_rules_connection_title">Укажите способ подключения</string>
     <string name="support_rules_connection_desc">USB-кабель, USB-беспроводной адаптер, WiFi Direct, WiFi (headunit server) или Self Mode. Если беспроводное — добавьте модель адаптера или донгла.</string>
     <string name="support_rules_appversion_title">Укажите версию приложения</string>
-    <string name="support_rules_appversion_desc">Версию Open Headunit, которая отображается на экране «Справка и поддержка».</string>
+    <string name="support_rules_appversion_desc">Версию BLYD, которая отображается на экране «Справка и поддержка».</string>
     <string name="support_rules_logs_title">Прикрепите логи сразу после проблемы</string>
     <string name="support_rules_logs_desc">Перейдите в настройки на вкладку «Расширенные», включите «Режим отладки» в разделе «Отладка», воспроизведите проблему, затем сразу нажмите «Выгрузка логов», чтобы лог охватил момент сбоя, а не только запуск. Прикрепите этот файл к обращению.</string>
     <string name="support_rules_search_title">Без дублей</string>
@@ -817,7 +817,7 @@
     <string name="rename_notice_message">Headunit Revived растёт благодаря вам и превращается в нечто своё: Open Headunit. Новое имя мы вводим постепенно, в течение следующих обновлений, поэтому какое-то время в некоторых местах вы ещё можете видеть старое имя.\n\nТо же приложение, те же люди за ним, и все ваши настройки остаются ровно такими, как есть.</string>
     <string name="rename_notice_button">Понятно</string>
 
-    <string name="onb_vehicle_help_sideload">Выбор марки автомобиля показывает её логотип на кнопке выхода Android Auto, но скрывает приложения, установленные не из Play Store. Оставьте Google или Open Headunit, если используете такие приложения.</string>
+    <string name="onb_vehicle_help_sideload">Выбор марки автомобиля показывает её логотип на кнопке выхода Android Auto, но скрывает приложения, установленные не из Play Store. Оставьте Google или BLYD, если используете такие приложения.</string>
     <string-array name="vehicle_brands">
         <item>Google</item>
         <item>Android</item>
@@ -875,8 +875,8 @@
     <string name="github_issues_url">https://github.com/Ausama0/BLYD/issues</string>
     <string name="support_rules_english_title">All posts in English</string>
     <string name="boot_loop_paused_title">Беспроводной запуск приостановлен</string>
-    <string name="boot_loop_paused_generic">Устройство три раза подряд перезагрузилось вскоре после запуска беспроводного подключения Open Headunit, поэтому в этот раз оно отключено. USB работает. Откройте приложение, чтобы включить подключение снова.</string>
-    <string name="boot_loop_paused_native_wifi_direct">Устройство трижды перезагрузилось после запуска беспроводного подключения Open Headunit, поэтому оно отключено. На некоторых головных устройствах чип Wi-Fi вызывает сбой всей системы при подключении телефона к Wi-Fi Direct. Попробуйте режим точки доступа головного устройства. USB работает.</string>
+    <string name="boot_loop_paused_generic">Устройство три раза подряд перезагрузилось вскоре после запуска беспроводного подключения BLYD, поэтому в этот раз оно отключено. USB работает. Откройте приложение, чтобы включить подключение снова.</string>
+    <string name="boot_loop_paused_native_wifi_direct">Устройство трижды перезагрузилось после запуска беспроводного подключения BLYD, поэтому оно отключено. На некоторых головных устройствах чип Wi-Fi вызывает сбой всей системы при подключении телефона к Wi-Fi Direct. Попробуйте режим точки доступа головного устройства. USB работает.</string>
     <string name="vehicle_make_hint">Марка автомобиля показывает её логотип на кнопке выхода Android Auto, но скрывает приложения не из Play Store. Верните Google, чтобы они снова появились.</string>
     <string name="external_bt_nativeaa">Штатное беспроводное подключение недоступно на этой системе</string>
     <string name="external_bt_nativeaa_desc">Устройство использует собственный модуль Bluetooth (%1$s), недоступный приложениям Android. Телефон сопрягается с ним, поэтому Bluetooth-данные приложения не доходят: подключение начнётся и зависнет.\n\nЭто аппаратное ограничение. Используйте USB, Wireless Helper или Auto (Headunit Server), которым не нужно Bluetooth-согласование.</string>

@@ -1,15 +1,17 @@
 <?xml version="1.0" ?>
 <resources>
-    <color name="da_background">#0C111B</color>
-    <color name="da_surface">#151E2C</color>
-    <color name="da_border">#2A384B</color>
-    <color name="da_accent">#A6C8FF</color>
-    <color name="da_text">#F1F5FC</color>
-    <color name="da_muted">#A8B6CA</color>
-    <string name="da_brand">DiAuto</string>
-    <string name="da_tagline">YOUR PHONE. YOUR DRIVE.</string>
-    <string name="da_headline">A familiar drive.</string>
-    <string name="da_description">Your maps, music and conversations.\nAndroid Auto, right here on your car display.</string>
+    <color name="da_background">#00092E</color>
+    <color name="da_surface">#0B1A52</color>
+    <color name="da_border">#22337A</color>
+    <color name="da_accent">#5BE3A3</color>
+    <color name="da_text">#FFFFFF</color>
+    <color name="bl_surface_raised">#13246A</color>
+    <color name="bl_warning">#FFB547</color>
+    <color name="da_muted">#AEB8E0</color>
+    <string name="da_brand">BLYD</string>
+    <string name="da_tagline">ANDROID AUTO FOR YOUR BYD</string>
+    <string name="da_headline">Your phone, on your car.</string>
+    <string name="da_description">Maps, music and calls from your phone,\nright here on the car\'s screen. With or without a cable.</string>
     <string name="da_connect">Connect phone</string>
     <string name="da_open">Open Android Auto</string>
     <string name="da_ready">Ready when you are</string>
@@ -35,7 +37,7 @@
     <string name="da_display_hint">Picture size, frame rate and audio settings.</string>
     <string name="da_permissions">Permissions</string>
     <string name="da_permissions_hint">Check Bluetooth, microphone and location access.</string>
-    <string name="da_about">About DiAuto</string>
+    <string name="da_about">About BLYD</string>
     <string name="da_about_hint">Version, licenses and open-source credits.</string>
     <string name="da_saved_hint">Changes to video settings apply on your next connection.</string>
     <string name="da_settings_subtitle">Tune your display, sound and connection.</string>

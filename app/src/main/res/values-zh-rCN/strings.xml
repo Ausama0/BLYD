@@ -150,9 +150,9 @@
     <string name="usb_auto_connect">USB 自动连接</string>
     <string name="usb_auto_connect_description">应用程序打开时自动连接到已知的 USB 设备。</string>
     <string name="auto_start_bt_label">蓝牙自动启动</string>
-    <string name="auto_start_bt_description">当特定蓝牙设备连接时，自动打开 Open Headunit。</string>
+    <string name="auto_start_bt_description">当特定蓝牙设备连接时，自动打开 BLYD。</string>
     <string name="auto_start_wifi_label">Wi-Fi 自动启动</string>
-    <string name="auto_start_wifi_description">当连接到特定 Wi-Fi SSID 时，自动打开 Open Headunit。</string>
+    <string name="auto_start_wifi_description">当连接到特定 Wi-Fi SSID 时，自动打开 BLYD。</string>
     <string name="auto_start_wifi_ssid_label">Wi-Fi SSID</string>
     <string name="auto_start_wifi_ssid_description">仅在连接到此 Wi-Fi SSID 时进行连接</string>
     <string name="auto_start_wifi_warning">旧版功能：由于背景限制，在 Android 8+ 上可能无法可靠运行。请确保已将应用程序排除在电池优化之外。</string>
@@ -177,7 +177,7 @@
     <string name="bt_permission_denied_title">需要蓝牙权限</string>
     <string name="bt_permission_denied_message">需要蓝牙权限才能选择已配对的设备。请在应用程序设置中授予权限。</string>
     <string name="overlay_permission_title">背景启动权限</string>
-    <string name="overlay_permission_description">为了让 Open Headunit 在蓝牙连接时自动打开，请在下一个画面激活「显示在其他应用程序上层」的权限。</string>
+    <string name="overlay_permission_description">为了让 BLYD 在蓝牙连接时自动打开，请在下一个画面激活「显示在其他应用程序上层」的权限。</string>
     <string name="open_settings">设置</string>
     <string name="wireless_connection_settings">无线连接</string>
     <string name="right_hand_drive">右侧驾驶</string>
@@ -267,9 +267,9 @@
     <!-- Info Settings -->
     <string name="category_info">信息</string>
     <string name="about">关于 &amp; 支持</string>
-    <string name="about_description">取得更多信息关于 Open Headunit</string>
+    <string name="about_description">取得更多信息关于 BLYD</string>
     <string name="version">版本</string>
-    <string name="about_title">关于 Open Headunit</string>
+    <string name="about_title">关于 BLYD</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -280,7 +280,7 @@
         <b>1. 专注于道路上</b><br/>
         行驶时使用此软件可能会分散注意力，造成危险。 请务必将安全驾驶放在首位，并遵守所有当地交通法规。 仅在安全的情况下使用此应用程序。<br/><br/>
         <b>2. 责任限制</b><br/>
-        Open Headunit 系以 "现状" 提供，并不附带任何形式的保证。 开发者对因使用本软件而导致的任何事故、车辆／设备损坏，或法律后果，概不承担任何责任。<br/><br/>
+        BLYD 系以 "现状" 提供，并不附带任何形式的保证。 开发者对因使用本软件而导致的任何事故、车辆／设备损坏，或法律后果，概不承担任何责任。<br/><br/>
         <b>3. 无隶属关系</b><br/>
         本项目为独立的开源计划，与 Google LLC 或 Android Auto 品牌无隶属、无背书、亦无任何关联。
     ]]></string>
@@ -329,7 +329,7 @@
     <string name="wifi_disconnect_toast">Android Auto 已断线：若使用无线 AA，请在手机 WiFi 设置中停用「切换网络」或「网络加速」</string>
     <string name="reset_usb_option">重设 USB 连接</string>
     <string name="reset_usb_timeout">找不到 USB 设备，请检查连接。</string>
-    <string name="notification_service_running">Open Headunit 运行中</string>
+    <string name="notification_service_running">BLYD 运行中</string>
     <string name="notification_projection_active">Android Auto 投射中</string>
     <string name="shortcut_connect_title">连接</string>
     <string name="shortcut_connect_desc">连接至上次使用的设备</string>
@@ -576,7 +576,7 @@
     <string name="settings_backup_saved_to">设置备份已保存至：\n%1$s</string>
     <string name="share_settings_backup">分享设置备份</string>
     <string name="import_settings">导入设置</string>
-    <string name="import_settings_description">从 Open Headunit 备份还原设置</string>
+    <string name="import_settings_description">从 BLYD 备份还原设置</string>
     <string name="import_settings_app_folder">从应用程序备份文件夹导入</string>
     <string name="import_settings_downloads">从下载导入</string>
     <string name="import_settings_choose_file">选择备份文件</string>
@@ -584,8 +584,8 @@
     <string name="settings_imported">已导入设置：套用 %1$d 项、略过 %2$d 项</string>
     <string name="settings_import_failed">设置导入失败：%1$s</string>
     <string name="no_settings_backups_title">找不到备份</string>
-    <string name="no_settings_backups_message">在应用程序备份文件夹中找不到 Open Headunit 备份。请先导出一个备份，然后从这里导入。</string>
-    <string name="no_settings_backups_downloads_message">在下载中找不到 Open Headunit 备份。请先将备份导出到下载，然后从这里导入。</string>
+    <string name="no_settings_backups_message">在应用程序备份文件夹中找不到 BLYD 备份。请先导出一个备份，然后从这里导入。</string>
+    <string name="no_settings_backups_downloads_message">在下载中找不到 BLYD 备份。请先将备份导出到下载，然后从这里导入。</string>
     <string name="no_file_picker_title">没有可用的文件选择器</string>
     <string name="no_file_picker_message">此设备没有兼容的文件选择器。您可以改用下载或应用程序备份文件夹。</string>
     <string name="storage_permission_denied_backup">保存权限被拒绝。无法使用下载文件夹。</string>
@@ -680,7 +680,7 @@
     <string name="onb_next">下一步</string>
     <string name="onb_skip">略过</string>
     <string name="onb_ready_finish">完成</string>
-    <string name="onb_welcome_title">欢迎使用 Open Headunit</string>
+    <string name="onb_welcome_title">欢迎使用 BLYD</string>
     <string name="onb_welcome_body">此快速设置会扫描您的设备，并为您挑选最佳的视频、显示及夜间模式设置。您稍后随时可以在设置中变更所有项目。</string>
     <string name="onb_safety_title">安全第一</string>
     <string name="onb_safety_accept">我已阅读并接受条款</string>
@@ -802,7 +802,7 @@
     <string name="support_rules_connection_title">说明连接方式</string>
     <string name="support_rules_connection_desc">USB 线、USB 无线转接器、WiFi Direct、WiFi（车机服务器）或 Self Mode。若为无线连接，请附上转接器或 Dongle 的型号。</string>
     <string name="support_rules_appversion_title">附上应用程序版本</string>
-    <string name="support_rules_appversion_desc">Open Headunit 的版本号，可在关于画面中查看。</string>
+    <string name="support_rules_appversion_desc">BLYD 的版本号，可在关于画面中查看。</string>
     <string name="support_rules_logs_title">在问题发生后立即附上日志</string>
     <string name="support_rules_logs_desc">请进入设置，切换到高端分页，在调试区段打开调试模式，重现问题，然后立即点击导出日志，确保日志涵盖问题发生的当下而非仅有启动时的纪录。请将该文件附至您的 Issue。</string>
     <string name="support_rules_search_title">不要重复回报</string>
@@ -817,7 +817,7 @@
     <string name="rename_notice_message">多亏了大家，Headunit Revived 正在成长，并逐渐变成属于自己的样子：Open Headunit。我们会在接下来的更新中慢慢换上新名字，所以有些地方你可能还会看到旧名字一阵子。\n\n还是同一个 App，还是同一群人，你的所有设置也都原封不动。</string>
     <string name="rename_notice_button">知道了</string>
 
-    <string name="onb_vehicle_help_sideload">选择真实汽车品牌会在 Android Auto 退出按钮上显示该品牌标志，但会隐藏从 Play 商店以外安装的应用。如需这些应用，请保留 Google 或 Open Headunit。</string>
+    <string name="onb_vehicle_help_sideload">选择真实汽车品牌会在 Android Auto 退出按钮上显示该品牌标志，但会隐藏从 Play 商店以外安装的应用。如需这些应用，请保留 Google 或 BLYD。</string>
     <string-array name="vehicle_brands">
         <item>Google</item>
         <item>Android</item>
@@ -875,8 +875,8 @@
     <string name="github_issues_url">https://github.com/Ausama0/BLYD/issues</string>
     <string name="support_rules_english_title">All posts in English</string>
     <string name="boot_loop_paused_title">无线启动已暂停</string>
-    <string name="boot_loop_paused_generic">设备连续三次在 Open Headunit 启动无线连接后不久重启，因此本次未启用无线连接。USB 仍可使用。打开应用可重新启用无线连接。</string>
-    <string name="boot_loop_paused_native_wifi_direct">设备连续三次在 Open Headunit 启动无线连接后重启，因此本次已停用无线连接。某些车机的 Wi-Fi 芯片会在手机加入 Wi-Fi Direct 网络时导致整个系统崩溃。请尝试将 Android Auto 模式切换为车机热点。USB 仍可使用。</string>
+    <string name="boot_loop_paused_generic">设备连续三次在 BLYD 启动无线连接后不久重启，因此本次未启用无线连接。USB 仍可使用。打开应用可重新启用无线连接。</string>
+    <string name="boot_loop_paused_native_wifi_direct">设备连续三次在 BLYD 启动无线连接后重启，因此本次已停用无线连接。某些车机的 Wi-Fi 芯片会在手机加入 Wi-Fi Direct 网络时导致整个系统崩溃。请尝试将 Android Auto 模式切换为车机热点。USB 仍可使用。</string>
     <string name="vehicle_make_hint">真实汽车品牌会在 Android Auto 退出按钮上显示品牌标志，但会隐藏 Play 商店以外安装的应用。切回 Google 可重新显示这些应用。</string>
     <string name="external_bt_nativeaa">此车机不支持原生无线连接</string>
     <string name="external_bt_nativeaa_desc">此车机使用独立的蓝牙模块（%1$s），而非 Android 向应用提供的接口。手机与该模块配对，因此应用发送的蓝牙数据无法到达手机，连接看似开始后便停滞。\n\n这是硬件限制，应用无法绕过。请使用 USB、Wireless Helper 或 Auto (Headunit Server) 模式，这些方式不需要蓝牙握手。</string>

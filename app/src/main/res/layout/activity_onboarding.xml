@@ -32,11 +32,26 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+                <!-- BLYD: the robot greets on the first screen. -->
+                <FrameLayout
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="20dp"
+                    android:background="@drawable/bl_hero_circle">
+                    <ImageView
+                        android:layout_width="74dp"
+                        android:layout_height="78dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/blyd_robot"
+                        android:scaleType="fitCenter"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/onb_welcome_title"
-                    android:textAppearance="?attr/textAppearanceHeadline5"
+                    android:textSize="34sp"
                     android:textStyle="bold" />
                 <TextView
                     android:layout_width="match_parent"

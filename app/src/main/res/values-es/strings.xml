@@ -151,9 +151,9 @@
     <string name="usb_auto_connect">Conexión automática USB</string>
     <string name="usb_auto_connect_description">Se conecta automáticamente a un dispositivo USB conocido tan pronto como se abre la aplicación.</string>
     <string name="auto_start_bt_label">Auto-inicio por Bluetooth</string>
-    <string name="auto_start_bt_description">Abrir automáticamente Open Headunit cuando se conecte un dispositivo Bluetooth específico.</string>
+    <string name="auto_start_bt_description">Abrir automáticamente BLYD cuando se conecte un dispositivo Bluetooth específico.</string>
     <string name="auto_start_wifi_label">Inicio automático por Wi-Fi</string>
-    <string name="auto_start_wifi_description">Abre Open Headunit automáticamente al conectarse a un SSID Wi-Fi específico.</string>
+    <string name="auto_start_wifi_description">Abre BLYD automáticamente al conectarse a un SSID Wi-Fi específico.</string>
     <string name="auto_start_wifi_ssid_label">SSID Wi-Fi</string>
     <string name="auto_start_wifi_ssid_description">Conectar solo cuando se está conectado a este SSID Wi-Fi</string>
     <string name="auto_start_wifi_warning">Función heredada: Es posible que esto no funcione de manera confiable en Android 8+ debido a restricciones en segundo plano. Asegúrese de que la aplicación esté excluida de la optimización de batería.</string>
@@ -178,7 +178,7 @@
     <string name="bt_permission_denied_title">Permiso de Bluetooth requerido</string>
     <string name="bt_permission_denied_message">Se necesita el permiso de Bluetooth para seleccionar dispositivos emparejados. Concédalo en los ajustes de la app.</string>
     <string name="overlay_permission_title">Permiso de inicio en segundo plano</string>
-    <string name="overlay_permission_description">Para permitir que Open Headunit se abra automáticamente cuando se conecta Bluetooth, habilite el permiso \"Mostrar sobre otras aplicaciones\" en la siguiente pantalla.</string>
+    <string name="overlay_permission_description">Para permitir que BLYD se abra automáticamente cuando se conecta Bluetooth, habilite el permiso \"Mostrar sobre otras aplicaciones\" en la siguiente pantalla.</string>
     <string name="open_settings">Ajustes</string>
     <string name="wireless_connection_settings">Conexión inalámbrica</string>
     <string name="right_hand_drive">Conducción por la derecha</string>
@@ -268,9 +268,9 @@
     <!-- Info Settings -->
     <string name="category_info">Información</string>
     <string name="about">Acerca de &amp; Soporte</string>
-    <string name="about_description">Obtenga más información sobre Open Headunit</string>
+    <string name="about_description">Obtenga más información sobre BLYD</string>
     <string name="version">Versión</string>
-    <string name="about_title">Acerca de Open Headunit</string>
+    <string name="about_title">Acerca de BLYD</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -281,7 +281,7 @@
         <b>1. Enfóquese en la carretera</b><br/>
         Operar este software mientras conduce puede ser distractivo y peligroso. Enfóquese siempre en la conducción segura y siga todas las normas de tráfico locales. Use esta aplicación solo cuando sea seguro hacerlo.<br/><br/>
         <b>2. Limitación de responsabilidad</b><br/>
-        Open Headunit se proporciona \"tal cual\", sin garantía de ningún tipo. Los desarrolladores no asumen responsabilidad por ningún accidente, daño a su vehículo/dispositivo o consecuencias legales derivadas del uso de este software.<br/><br/>
+        BLYD se proporciona \"tal cual\", sin garantía de ningún tipo. Los desarrolladores no asumen responsabilidad por ningún accidente, daño a su vehículo/dispositivo o consecuencias legales derivadas del uso de este software.<br/><br/>
         <b>3. Sin afiliación</b><br/>
         Este projeto es una iniciativa independiente de código abierto y no está afiliado, respaldado o conectado a Google LLC o la marca Android Auto.
     ]]></string>
@@ -328,7 +328,7 @@
     <string name="connection_interrupted">Conexión perdida</string>
     <string name="connection_interrupted_detail">Reintentando…</string>
     <string name="wifi_disconnect_toast">Android Auto desconectado: Si usas AA inalámbrico, desactiva \"Cambiar entre redes\" o \"Aceleración de red\" en ajustes WiFi del teléfono</string>
-    <string name="notification_service_running">Open Headunit está en ejecución</string>
+    <string name="notification_service_running">BLYD está en ejecución</string>
     <string name="notification_projection_active">Android Auto está proyectado</string>
     <string name="shortcut_connect_title">Conectar</string>
     <string name="shortcut_connect_desc">Conectar al último dispositivo conocido</string>
@@ -575,7 +575,7 @@
     <string name="export_settings_downloads">Guardar en Descargas</string>
     <string name="export_settings_app_folder">Guardar en la carpeta de copias de la app</string>
     <string name="import_settings">Importar configuración</string>
-    <string name="import_settings_description">Restaurar configuración desde una copia de seguridad de Open Headunit</string>
+    <string name="import_settings_description">Restaurar configuración desde una copia de seguridad de BLYD</string>
     <string name="import_settings_choose_file">Elegir archivo de copia</string>
     <string name="import_settings_downloads">Importar desde Descargas</string>
     <string name="import_settings_app_folder">Importar desde la carpeta de copias de la app</string>
@@ -597,8 +597,8 @@
     <string name="no_file_picker_title">No hay selector de archivos disponible</string>
     <string name="no_file_picker_message">Este dispositivo no tiene un selector de archivos compatible. Puede usar Descargas o la carpeta de copias de la app en su lugar.</string>
     <string name="no_settings_backups_title">No se encontraron copias de seguridad</string>
-    <string name="no_settings_backups_message">No se encontraron copias de Open Headunit en la carpeta de copias de la app. Exporte primero una copia a esa carpeta y luego impórtela desde aquí.</string>
-    <string name="no_settings_backups_downloads_message">No se encontraron copias de Open Headunit en Descargas. Exporte primero una copia a Descargas y luego impórtela desde aquí.</string>
+    <string name="no_settings_backups_message">No se encontraron copias de BLYD en la carpeta de copias de la app. Exporte primero una copia a esa carpeta y luego impórtela desde aquí.</string>
+    <string name="no_settings_backups_downloads_message">No se encontraron copias de BLYD en Descargas. Exporte primero una copia a Descargas y luego impórtela desde aquí.</string>
 
     <!-- Keymap: back key label -->
     <string name="key_back">Atrás</string>
@@ -692,7 +692,7 @@
     <string name="onb_next">Siguiente</string>
     <string name="onb_skip">Omitir</string>
     <string name="onb_ready_finish">Finalizar</string>
-    <string name="onb_welcome_title">Te damos la bienvenida a Open Headunit</string>
+    <string name="onb_welcome_title">Te damos la bienvenida a BLYD</string>
     <string name="onb_welcome_body">Esta configuración rápida analiza tu dispositivo y elige los mejores ajustes de vídeo, pantalla y modo noche para ti. Puedes cambiar todo más tarde en Configuración.</string>
     <string name="onb_safety_title">La seguridad primero</string>
     <string name="onb_safety_accept">He leído y acepto los términos</string>
@@ -808,7 +808,7 @@
     <string name="support_rules_connection_title">Di cómo te conectas</string>
     <string name="support_rules_connection_desc">Cable USB, adaptador inalámbrico USB, WiFi Direct, WiFi (headunit server) o Self Mode. Si es inalámbrico, agrega el modelo del adaptador o dongle.</string>
     <string name="support_rules_appversion_title">Incluye la versión de la app</string>
-    <string name="support_rules_appversion_desc">La versión de Open Headunit, que se muestra en la pantalla de Acerca de.</string>
+    <string name="support_rules_appversion_desc">La versión de BLYD, que se muestra en la pantalla de Acerca de.</string>
     <string name="support_rules_logs_title">Adjunta registros, justo después de que ocurra</string>
     <string name="support_rules_logs_desc">Ve a Ajustes, abre la pestaña Avanzado, activa el Modo de depuración en la sección Depuración, reproduce el problema y luego toca Exportar registros de inmediato para que el registro cubra el momento exacto del fallo y no solo el inicio. Adjunta ese archivo a tu reporte.</string>
     <string name="support_rules_search_title">Sin duplicados</string>
@@ -826,7 +826,7 @@
     <string name="rename_notice_message">Headunit Revived está creciendo, gracias a ustedes, y se está convirtiendo en algo propio: Open Headunit. Vamos a ir cambiando al nuevo nombre en las próximas actualizaciones, así que es posible que sigas viendo el nombre anterior en algunos lugares por un tiempo.\n\nLa misma app, la misma gente detrás, y todos tus ajustes se quedan exactamente como están.</string>
     <string name="rename_notice_button">Entendido</string>
 
-    <string name="onb_vehicle_help_sideload">Elegir una marca de coche muestra su logotipo en el botón de salida de Android Auto, pero oculta las aplicaciones instaladas fuera de Play Store. Mantén Google u Open Headunit si las usas.</string>
+    <string name="onb_vehicle_help_sideload">Elegir una marca de coche muestra su logotipo en el botón de salida de Android Auto, pero oculta las aplicaciones instaladas fuera de Play Store. Mantén Google u BLYD si las usas.</string>
     <string-array name="vehicle_brands">
         <item>Google</item>
         <item>Android</item>
@@ -884,8 +884,8 @@
     <string name="github_issues_url">https://github.com/Ausama0/BLYD/issues</string>
     <string name="support_rules_english_title">All posts in English</string>
     <string name="boot_loop_paused_title">Inicio inalámbrico pausado</string>
-    <string name="boot_loop_paused_generic">El dispositivo se reinició tres veces seguidas poco después de iniciar la conexión inalámbrica de Open Headunit, por lo que esta vez se dejó desactivada. USB sigue funcionando. Abre la aplicación para volver a activarla.</string>
-    <string name="boot_loop_paused_native_wifi_direct">El dispositivo se reinició tres veces tras iniciar la conexión inalámbrica de Open Headunit, por lo que se dejó desactivada. En algunas unidades, el chip Wi-Fi bloquea el sistema al conectar un teléfono a Wi-Fi Direct. Prueba el modo de punto de acceso de la unidad. USB sigue funcionando.</string>
+    <string name="boot_loop_paused_generic">El dispositivo se reinició tres veces seguidas poco después de iniciar la conexión inalámbrica de BLYD, por lo que esta vez se dejó desactivada. USB sigue funcionando. Abre la aplicación para volver a activarla.</string>
+    <string name="boot_loop_paused_native_wifi_direct">El dispositivo se reinició tres veces tras iniciar la conexión inalámbrica de BLYD, por lo que se dejó desactivada. En algunas unidades, el chip Wi-Fi bloquea el sistema al conectar un teléfono a Wi-Fi Direct. Prueba el modo de punto de acceso de la unidad. USB sigue funcionando.</string>
     <string name="vehicle_make_hint">Una marca de coche muestra su logotipo en el botón de salida de Android Auto, pero oculta las aplicaciones instaladas fuera de Play Store. Vuelve a Google para mostrarlas.</string>
     <string name="external_bt_nativeaa">La conexión inalámbrica nativa no funciona en esta unidad</string>
     <string name="external_bt_nativeaa_desc">Esta unidad usa su propio módulo Bluetooth (%1$s), distinto del que Android ofrece a las aplicaciones. El teléfono se empareja con ese módulo y no recibe lo que envía la aplicación: la conexión parece avanzar y luego se bloquea.\n\nEs una limitación del hardware. Usa USB, Wireless Helper o Auto (Headunit Server), que no requieren negociación Bluetooth.</string>

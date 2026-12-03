@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:type="radial"
-        android:centerX="0.6"
-        android:centerY="0.6"
-        android:gradientRadius="620"
-        android:startColor="#296ddb"
-        android:endColor="#030a2a" />
+<!-- BLYD window background: the icon's navy with a faint lift towards the middle. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:type="radial" android:centerX="0.5" android:centerY="0.35" android:gradientRadius="900"
+        android:startColor="#0B1A52" android:endColor="#00092E" />
 </shape>
