@@ -40,6 +40,12 @@ object HeadUnitScreenConfig {
     // resolution (USB, and every wireless route but the app hotspot on 2.4 GHz). Set by service
     // discovery before it reads the resolution; see setLinkCeiling().
     @Volatile private var linkCeiling: Settings.Resolution? = null
+    // How much the link ceiling shrank the picture (1 = not at all). The density sent to the phone
+    // shrinks by the same factor, so Android Auto lays out the same screen in dp: a 1080p session at
+    // 240 dpi and a capped 720p one at 160 dpi are both ~1280 dp wide and get the same two-app
+    // layout. Without it a capped session read as a narrow screen (~850 dp) and Android Auto fell
+    // back to one app with oversized icons (seen on a Sealion 06 over the app hotspot).
+    @Volatile private var linkDensityScale: Float = 1f
 
     private lateinit var currentSettings: Settings // Store settings instance
 
@@ -215,6 +221,7 @@ object HeadUnitScreenConfig {
     /** Back to the state of a newly started app. For unit tests of the start-up order only. */
     @androidx.annotation.VisibleForTesting
     internal fun resetForTest() {
+        linkDensityScale = 1f
         isInitialized = false
         lastSettingsHash = 0
         realScreenWidthPx = 0
@@ -359,8 +366,15 @@ object HeadUnitScreenConfig {
         val panelCeiling = autoResolutionForPanel(realW, realH, portrait, canNegotiateHevcHighResolution())
         val panelCapped = if (pixelsOf(requested) > pixelsOf(panelCeiling)) panelCeiling else requested
         // And to what the link can carry (setLinkCeiling), the same min(current, ceiling) shape.
-        val link = linkCeiling?.let { protoForResolution(it, portrait) } ?: return panelCapped
-        return if (pixelsOf(panelCapped) > pixelsOf(link)) link else panelCapped
+        val link = linkCeiling?.let { protoForResolution(it, portrait) }
+        if (link == null || pixelsOf(panelCapped) <= pixelsOf(link)) {
+            linkDensityScale = 1f
+            return panelCapped
+        }
+        val from = sizeOf(panelCapped)
+        val to = sizeOf(link)
+        linkDensityScale = LinkDensityPolicy.scale(from.width, from.height, to.width, to.height)
+        return link
     }
 
     private fun sizeOf(type: Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType): SessionShapePolicy.Size {
@@ -599,11 +613,12 @@ object HeadUnitScreenConfig {
     }
 
     fun getDensityDpi(): Int {
-        return if (this::currentSettings.isInitialized && currentSettings.dpiPixelDensity != 0) {
+        val base = if (this::currentSettings.isInitialized && currentSettings.dpiPixelDensity != 0) {
             currentSettings.dpiPixelDensity
         } else {
             densityDpi
         }
+        return LinkDensityPolicy.scaledDpi(base, linkDensityScale)
     }
 
     fun getPixelAspectRatioE4(): Int {

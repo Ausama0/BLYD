@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_hotspot_station_hint">为获得更流畅的画面，请断开车辆与其他 Wi-Fi 网络的连接。BLYD 的热点与该连接共用车辆的 Wi-Fi 无线模块。</string>
+</resources>

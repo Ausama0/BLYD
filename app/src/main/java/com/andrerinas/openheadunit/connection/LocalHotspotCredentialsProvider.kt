@@ -182,9 +182,29 @@ class LocalHotspotCredentialsProvider(private val context: Context, private val 
         val connection = runCatching { wifi.connectionInfo }.getOrNull() ?: return
         if (connection.supplicantState != android.net.wifi.SupplicantState.COMPLETED) return
         val mhz = connection.frequency
-        if (LocalHotspotPolicy.bandFromFrequency(mhz) != Band.GHZ_2_4) return
-        AppLog.i("LocalHotspot: the car's Wi-Fi client is connected on $mhz MHz (2.4 GHz); the hotspot will probably share that channel. Turning the car's Wi-Fi off may let it use 5 GHz.")
+        // The hotspot and the car's own Wi-Fi connection share one radio, and on BYD's Android 12
+        // the hotspot is 2.4 GHz whatever is asked for. While the car stays connected to another
+        // network the radio divides its time between the two, which is what makes the picture
+        // lag. An app cannot disconnect it (WifiManager.disconnect() is a no-op from Android 10),
+        // so say once how the driver can.
+        if (!stationHintShown) {
+            stationHintShown = true
+            main.post {
+                com.andrerinas.openheadunit.utils.ToastUtils.showToast(
+                    context, com.andrerinas.openheadunit.R.string.app_hotspot_station_hint,
+                    android.widget.Toast.LENGTH_LONG, true
+                )
+            }
+        }
+        if (LocalHotspotPolicy.bandFromFrequency(mhz) != Band.GHZ_2_4) {
+            AppLog.i("LocalHotspot: the car's Wi-Fi client is connected on $mhz MHz; the hotspot shares the radio with it.")
+            return
+        }
+        AppLog.i("LocalHotspot: the car's Wi-Fi client is connected on $mhz MHz (2.4 GHz); the hotspot will probably share that channel. Disconnecting the car from that network should make the picture smoother.")
     }
+
+    /** Once per app run: the tip about the car's own Wi-Fi connection slowing the hotspot. */
+    @Volatile private var stationHintShown = false
 
     private fun startReservation(callback: WifiManager.LocalOnlyHotspotCallback) {
         attemptUsedFiveGhzRequest = false

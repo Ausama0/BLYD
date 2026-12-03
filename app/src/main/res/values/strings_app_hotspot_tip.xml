@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_hotspot_station_hint">For a smoother picture, disconnect the car from other Wi-Fi networks. BLYD\'s hotspot shares the car\'s Wi-Fi radio with that connection.</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_hotspot_station_hint">Para una imagen más fluida, desconecta el coche de otras redes Wi-Fi. El punto de acceso de BLYD comparte la radio Wi-Fi del coche con esa conexión.</string>
+</resources>

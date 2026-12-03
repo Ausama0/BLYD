@@ -58,6 +58,17 @@ class HeadUnitScreenConfigLinkCeilingTest {
         assertEquals(Size(1280, 720), HeadUnitScreenConfig.sessionShape()?.resolution)
     }
 
+    @Test fun aCeilingLowersTheDensityWithThePictureSoTheLayoutStaysTheSame() {
+        val chosen = settings().apply { dpiPixelDensity = 240 }
+        announce(null, chosen)
+        assertEquals(240, HeadUnitScreenConfig.getDensityDpi())
+
+        HeadUnitScreenConfig.resetForTest()
+        announce(cap, settings().apply { dpiPixelDensity = 240 })
+        assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+    }
+
     @Test fun withoutACeilingNothingChanges() {
         announce(null)
 

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_hotspot_station_hint">Чтобы изображение было плавнее, отключите автомобиль от других сетей Wi-Fi: точка доступа BLYD делит радиомодуль Wi-Fi автомобиля с этим подключением.</string>
+</resources>
