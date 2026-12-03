@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_data_title">Данные автомобиля для Android Auto</string>
+    <string name="vehicle_data_summary">Передаёт Android Auto скорость и передачу автомобиля, чтобы он знал, когда машина стоит на парковке. Во время движения Android Auto ограничивает ввод текста и видео, как в автомобилях со встроенным Android Auto. Применяется при следующем подключении.</string>
+    <string name="vehicle_data_found">Найдено в этом автомобиле: %1$s</string>
+    <string name="vehicle_data_not_found">Этот автомобиль не даёт BLYD читать скорость и передачу, поэтому в Android Auto ничего не меняется.</string>
+    <string name="vehicle_data_not_checked">Ещё не проверено. Подключите телефон один раз.</string>
+    <string name="vehicle_data_item_speed">скорость</string>
+    <string name="vehicle_data_item_gear">передача</string>
+    <string name="vehicle_data_item_battery">уровень заряда</string>
+    <string name="vehicle_data_list_separator">", "</string>
+    <string name="vehicle_data_battery_note">Уровень заряда виден только в диагностическом отчёте: в этой версии Android Auto для него нет места.</string>
+    <string name="night_mode_car_signal_byd_hint">На автомобилях BYD этот вариант следует дневной и ночной теме самого автомобиля.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="byd_dilink50_standalone_hud_title">DiLink 5.0: تجربة مسار الشاشة الأمامية من DiLink 5.1 (تجريبي)</string>
+    <string name="byd_dilink50_standalone_hud_description">يرسل السهم والمسافة واسم الشارع إلى مستقبِل ClusterDebug من BYD، وهو المسار المؤكَّد على DiLink 5.1، بدلًا من خدمة SOME/IP للشاشة الأمامية والبث إلى لوحة العدادات. لم يُؤكَّد بعد على DiLink 5.0. إذا بقي الزجاج الأمامي فارغًا أثناء الملاحة، فأوقف هذا الخيار واحفظ تقرير تشخيص.</string>
+</resources>

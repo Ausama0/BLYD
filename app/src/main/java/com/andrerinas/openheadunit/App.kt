@@ -99,6 +99,7 @@ class App : Application() {
 
         // Register the main broadcast receiver safely for Android 14+ using ContextCompat
         ContextCompat.registerReceiver(this, AapBroadcastReceiver(), AapBroadcastReceiver.filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        com.andrerinas.openheadunit.utils.report.AutoReportWatcher.start(this) // opt-in reports when wireless fails
     }
 
     private fun isUserUnlocked(): Boolean {

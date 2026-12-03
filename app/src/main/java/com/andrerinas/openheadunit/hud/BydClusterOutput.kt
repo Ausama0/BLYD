@@ -56,6 +56,13 @@ internal class BydClusterOutput(private val context: Context, private val target
                 .putExtra("ROUTE_REMAIN_DIS", -1).putExtra("ROUTE_REMAIN_TIME", -1)
         }
         context.sendBroadcast(intent)
+        // One line per start and end in the app log, which is what a diagnostic report carries.
+        if (showing != (frame != null)) {
+            com.andrerinas.openheadunit.utils.AppLog.i(
+                if (frame != null) "BYD navigation (cluster): guidance broadcasts to $targetPackage started (on each change, at least every 5 s)"
+                else "BYD navigation (cluster): end of guidance sent to $targetPackage"
+            )
+        }
         showing = frame != null
     }
 }

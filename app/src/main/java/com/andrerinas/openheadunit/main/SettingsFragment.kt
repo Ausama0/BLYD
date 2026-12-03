@@ -91,6 +91,8 @@ class SettingsFragment : Fragment() {
     private var pendingClusterTheme: Int? = null
     private var pendingClusterTurnCardOverlay: Boolean? = null
     private var pendingBydLeftHandTraffic: Boolean? = null
+    private var pendingDiLink50StandaloneHud: Boolean? = null
+    private var pendingVehicleDataSensors: Boolean? = null
     private var pendingShowNavigationNotifications: Boolean? = null
     private var pendingSyncMediaSessionAaMetadata: Boolean? = null
     private var pendingResolution: Int? = null
@@ -229,6 +231,8 @@ class SettingsFragment : Fragment() {
         pendingClusterTheme = settings.clusterTheme
         pendingClusterTurnCardOverlay = settings.clusterTurnCardOverlay
         pendingBydLeftHandTraffic = settings.bydLeftHandTraffic
+        pendingDiLink50StandaloneHud = com.andrerinas.openheadunit.hud.DiLink50.standaloneHudOptIn(requireContext())
+        pendingVehicleDataSensors = settings.vehicleDataSensors
         pendingShowNavigationNotifications = settings.showNavigationNotifications
         pendingSyncMediaSessionAaMetadata = settings.syncMediaSessionWithAaMetadata
         pendingResolution = settings.resolutionId
@@ -356,6 +360,8 @@ class SettingsFragment : Fragment() {
         pendingClusterTheme = settings.clusterTheme
         pendingClusterTurnCardOverlay = settings.clusterTurnCardOverlay
         pendingBydLeftHandTraffic = settings.bydLeftHandTraffic
+        pendingDiLink50StandaloneHud = com.andrerinas.openheadunit.hud.DiLink50.standaloneHudOptIn(requireContext())
+        pendingVehicleDataSensors = settings.vehicleDataSensors
         pendingShowNavigationNotifications = settings.showNavigationNotifications
         pendingSyncMediaSessionAaMetadata = settings.syncMediaSessionWithAaMetadata
         pendingResolution = settings.resolutionId
@@ -490,6 +496,9 @@ class SettingsFragment : Fragment() {
         pendingClusterTheme?.let { settings.clusterTheme = it }
         pendingClusterTurnCardOverlay?.let { settings.clusterTurnCardOverlay = it }
         pendingBydLeftHandTraffic?.let { settings.bydLeftHandTraffic = it }
+        pendingDiLink50StandaloneHud?.let { com.andrerinas.openheadunit.hud.DiLink50.setStandaloneHudOptIn(requireContext(), it) }
+        // Only store a choice the user actually changed, so the default keeps following the car check.
+        pendingVehicleDataSensors?.let { if (it != settings.vehicleDataSensors) settings.vehicleDataSensors = it }
         pendingShowNavigationNotifications?.let { settings.showNavigationNotifications = it }
         pendingSyncMediaSessionAaMetadata?.let { settings.syncMediaSessionWithAaMetadata = it }
         pendingResolution?.let { settings.resolutionId = it }
@@ -629,6 +638,8 @@ class SettingsFragment : Fragment() {
                         pendingClusterTheme != settings.clusterTheme ||
                         pendingClusterTurnCardOverlay != settings.clusterTurnCardOverlay ||
                         pendingBydLeftHandTraffic != settings.bydLeftHandTraffic ||
+                        pendingDiLink50StandaloneHud != com.andrerinas.openheadunit.hud.DiLink50.standaloneHudOptIn(requireContext()) ||
+                        pendingVehicleDataSensors != settings.vehicleDataSensors ||
                         pendingShowNavigationNotifications != settings.showNavigationNotifications ||
                         pendingSyncMediaSessionAaMetadata != settings.syncMediaSessionWithAaMetadata ||
                         pendingResolution != settings.resolutionId ||
@@ -1278,15 +1289,61 @@ class SettingsFragment : Fragment() {
                         updateSettingsList()
                     }
                 ))
+                // DiLink 5.0 with the stock receiver verified on DiLink 5.1: that HUD route, as an
+                // opt-in experiment in place of the SOME/IP HUD and the cluster broadcast.
+                if (com.andrerinas.openheadunit.hud.BydStandaloneHudOutput.experimentOffered(requireContext())) {
+                    items.add(SettingItem.ToggleSettingEntry(
+                        stableId = "bydDiLink50StandaloneHud",
+                        nameResId = R.string.byd_dilink50_standalone_hud_title,
+                        descriptionResId = R.string.byd_dilink50_standalone_hud_description,
+                        isChecked = pendingDiLink50StandaloneHud ?: false,
+                        onCheckedChanged = { enabled ->
+                            pendingDiLink50StandaloneHud = enabled
+                            checkChanges()
+                            updateSettingsList()
+                        }
+                    ))
+                }
             }
+        }
+
+        // The car's speed and gear for Android Auto (parked or driving), read from BYD's car
+        // service where this unit allows it. See vehicle/VehicleDataHub.
+        if (com.andrerinas.openheadunit.hud.BydVehicleProbe.appliesTo()) {
+            items.add(SettingItem.ToggleSettingEntry(
+                stableId = "vehicleDataSensors",
+                nameResId = R.string.vehicle_data_title,
+                descriptionResId = R.string.vehicle_data_summary,
+                isChecked = pendingVehicleDataSensors ?: false,
+                onCheckedChanged = { enabled ->
+                    pendingVehicleDataSensors = enabled
+                    checkChanges()
+                    updateSettingsList()
+                }
+            ))
+            val probe = com.andrerinas.openheadunit.vehicle.VehicleProbeSummary.parse(settings.vehicleDataLastProbe)
+            val found = buildList {
+                if (probe.speed) add(getString(R.string.vehicle_data_item_speed))
+                if (probe.gear) add(getString(R.string.vehicle_data_item_gear))
+                if (probe.battery) add(getString(R.string.vehicle_data_item_battery))
+            }
+            val status = when {
+                !probe.checked -> getString(R.string.vehicle_data_not_checked)
+                found.isEmpty() -> getString(R.string.vehicle_data_not_found)
+                else -> getString(R.string.vehicle_data_found, found.joinToString(getString(R.string.vehicle_data_list_separator))) +
+                    (if (probe.battery) "\n" + getString(R.string.vehicle_data_battery_note) else "")
+            }
+            items.add(SettingItem.InfoBanner(stableId = "vehicleDataStatus", textResId = R.string.vehicle_data_not_checked, text = status))
         }
 
 
         // Android Auto's own cluster map on the BYD dashboard. Declared to the phone at connection
         // time, so every change here applies on the next connection.
+        // DiLink 5.0 counts even before its dashboard layers exist: the firmware creates them at run time.
         val dashboardAvailable = com.andrerinas.openheadunit.hud.BydNavigationOutputs.available(requireContext()) ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
-                com.andrerinas.openheadunit.hud.ClusterMapScreen.findDisplay(requireContext()) != null)
+                (com.andrerinas.openheadunit.hud.DiLink50.onThisUnit ||
+                    com.andrerinas.openheadunit.hud.ClusterMapScreen.findDisplay(requireContext()) != null))
         if (dashboardAvailable) {
             items.add(SettingItem.ToggleSettingEntry(
                 stableId = "clusterMap",

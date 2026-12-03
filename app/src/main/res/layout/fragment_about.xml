@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -59,6 +60,67 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="24dp"/>
+
+            <!-- In-app updates from BLYD's GitHub releases (utils/update/UpdateChecker) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/update_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="28dp"
+                app:strokeWidth="1dp" app:strokeColor="@color/da_border"
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="@color/da_surface">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/update_section_title"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:textColor="@color/da_text"/>
+
+                    <TextView
+                        android:id="@+id/update_status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textSize="18sp"
+                        android:textColor="@color/da_muted"/>
+
+                    <ProgressBar
+                        android:id="@+id/update_progress"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:max="100"
+                        android:progressTint="@color/da_accent"
+                        android:progressBackgroundTint="@color/da_border"
+                        android:indeterminateTint="@color/da_accent"
+                        android:visibility="gone"
+                        tools:ignore="UnusedAttribute"/>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/update_button"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:minHeight="64dp"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/update_check"
+                        android:textAllCaps="false"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="32dp"/>
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"

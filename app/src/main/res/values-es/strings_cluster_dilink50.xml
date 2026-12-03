@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="byd_dilink50_standalone_hud_title">DiLink 5.0: probar la ruta del HUD de DiLink 5.1 (experimental)</string>
+    <string name="byd_dilink50_standalone_hud_description">Envía la flecha, la distancia y la calle al receptor ClusterDebug de BYD, la ruta confirmada en DiLink 5.1, en lugar del servicio SOME/IP del HUD y de la difusión al cuadro de instrumentos. Aún no está confirmado en DiLink 5.0. Si el parabrisas no muestra nada durante una ruta, desactívalo y guarda un informe de diagnóstico.</string>
+</resources>

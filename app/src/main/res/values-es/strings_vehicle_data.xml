@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_data_title">Datos del coche para Android Auto</string>
+    <string name="vehicle_data_summary">Indica a Android Auto la velocidad y la marcha del coche, para que sepa cuándo está aparcado. Mientras el coche se mueve, Android Auto limita la escritura y el vídeo, como en los coches que lo traen de serie. Se aplica en la próxima conexión.</string>
+    <string name="vehicle_data_found">Encontrado en este coche: %1$s</string>
+    <string name="vehicle_data_not_found">Este coche no deja que BLYD lea su velocidad ni su marcha, así que Android Auto no cambia.</string>
+    <string name="vehicle_data_not_checked">Aún no comprobado. Conecta un teléfono una vez.</string>
+    <string name="vehicle_data_item_speed">velocidad</string>
+    <string name="vehicle_data_item_gear">marcha</string>
+    <string name="vehicle_data_item_battery">nivel de batería</string>
+    <string name="vehicle_data_list_separator">", "</string>
+    <string name="vehicle_data_battery_note">El nivel de batería solo aparece en el informe de diagnóstico: esta versión de Android Auto no tiene dónde mostrarlo.</string>
+    <string name="night_mode_car_signal_byd_hint">En los coches BYD, esta opción sigue el modo de día y noche del propio coche.</string>
+</resources>

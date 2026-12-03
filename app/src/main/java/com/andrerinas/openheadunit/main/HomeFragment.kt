@@ -25,6 +25,8 @@ import com.andrerinas.openheadunit.connection.CommManager
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.WirelessPreflight
+import com.andrerinas.openheadunit.utils.AutoConnectOnStart
+import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.WirelessStatus
 import com.andrerinas.openheadunit.utils.WirelessStatusText
 import android.widget.LinearLayout
@@ -88,6 +90,7 @@ class HomeFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { WirelessStatus.state.collect { renderChecklist(view, it) } }
+                launch { com.andrerinas.openheadunit.utils.update.UpdateChecker.state.collect { renderUpdate(view, it) } }
                 // Cheap reads (permissions, switches); every few seconds so a fixed problem clears
                 // without leaving the screen.
                 while (isActive) {
@@ -96,9 +99,64 @@ class HomeFragment : Fragment() {
                 }
             }
         }
+        maybeConnectAutomatically()
+        // At most twice a day and only online; a newer BLYD then shows as a pill in the header.
+        com.andrerinas.openheadunit.utils.update.UpdateChecker.checkIfDue(requireContext())
+        view.findViewById<View>(R.id.update_button).setOnClickListener {
+            startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_DESTINATION, R.id.aboutFragment))
+        }
         if (app.settings.autoStartOnBoot || app.settings.autoStartOnScreenOn) {
             ContextCompat.startForegroundService(requireContext(), Intent(requireContext(), AapService::class.java))
         }
+    }
+
+    /**
+     * Once per app start, press Connect phone for the last phone, so starting the car (which
+     * launches BLYD) brings Android Auto up by itself. See AutoConnectOnStart.
+     */
+    private fun maybeConnectAutomatically() {
+        val ctx = requireContext()
+        val settings = app.settings
+        val phone = AutoConnectOnStart.lastPhone(ctx, settings.autoStartBluetoothDeviceMacs)
+        val go = AutoConnectOnStart.shouldConnect(
+            enabled = AutoConnectOnStart.isEnabled(ctx),
+            alreadyDone = AutoConnectOnStart.doneThisProcess,
+            nativeWireless = settings.wifiConnectionMode == 3,
+            wirelessAllowed = WirelessScopePolicy.allowsWireless(settings.connectionModes),
+            sessionActive = app.commManager.isConnected,
+            phone = phone,
+        )
+        if (!go || phone == null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
+        AutoConnectOnStart.markDone()
+        viewLifecycleOwner.lifecycleScope.launch {
+            // A moment for the service to arm the wireless route after the app came up.
+            delay(3000)
+            if (app.commManager.isConnected || !isAdded) return@launch
+            AppLog.i("AutoConnect: pressing Connect phone automatically for the last phone.")
+            (activity as? MainActivity)?.beginAutoConnect(
+                "automatic on start", MainActivity.ConnectionUiMode.PILL,
+                getString(R.string.autoconnect_status))
+            ContextCompat.startForegroundService(ctx, Intent(ctx, AapService::class.java).apply {
+                action = AapService.ACTION_NATIVE_AA_POKE
+                putExtra(AapService.EXTRA_MAC, phone)
+            })
+        }
+    }
+
+    /** The header pill for a newer BLYD: found, downloading, or ready to install. Opens About. */
+    private fun renderUpdate(root: View, state: com.andrerinas.openheadunit.utils.update.UpdateState) {
+        val pill = root.findViewById<MaterialButton>(R.id.update_button) ?: return
+        val version = when (state) {
+            is com.andrerinas.openheadunit.utils.update.UpdateState.Available -> state.version
+            is com.andrerinas.openheadunit.utils.update.UpdateState.Downloading -> state.version
+            is com.andrerinas.openheadunit.utils.update.UpdateState.ReadyToInstall -> state.version
+            else -> null
+        }
+        pill.visibility = if (version != null) View.VISIBLE else View.GONE
+        if (version != null) pill.text = getString(R.string.home_update_available, version)
     }
 
     /** Draws the wireless checklist: one line per step, then the first problem and its fix. */
@@ -130,6 +188,15 @@ class HomeFragment : Fragment() {
                     WirelessStatus.StepState.PENDING -> muted
                 })
             })
+            // Which network and band: the band decides how smooth the picture can be.
+            if (step == WirelessStatus.Step.NETWORK_READY && state.networkDetail != null) {
+                steps.addView(TextView(ctx).apply {
+                    text = state.networkDetail
+                    textSize = 13f
+                    setPadding((24 * resources.displayMetrics.density).toInt(), 0, 0, 4)
+                    setTextColor(muted)
+                })
+            }
         }
         val problemView = root.findViewById<TextView>(R.id.wireless_problem)
         val fix = root.findViewById<MaterialButton>(R.id.wireless_fix)
@@ -178,6 +245,7 @@ class HomeFragment : Fragment() {
                 .setTitle(R.string.da_connect)
                 .setItems(devices.map { it.name ?: getString(R.string.da_device) }.toTypedArray()) { _, index ->
                     val device = devices[index]
+                    AutoConnectOnStart.rememberPhone(requireContext(), device.address)
                     // The button explicitly selects native wireless AA, including on upgrades
                     // from upstream installations that used the phone helper. It is also a choice
                     // of WiFi, so add it to the connection types; otherwise the USB-only gate

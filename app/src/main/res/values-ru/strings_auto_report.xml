@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_report_switch">Автоматически отправлять отчёт при сбое беспроводного подключения</string>
+    <string name="auto_report_hint">При сбое беспроводного подключения BLYD ждёт 25 секунд, а затем загружает отчёт как секретный gist через ваш вход в GitHub. Не чаще одного раза в 15 минут и не более 6 в день. Без интернета ничего не отправляется.</string>
+    <string name="auto_report_needs_sign_in">Отправьте отчёт на GitHub один раз, чтобы войти; после этого функцию можно включить.</string>
+    <string name="auto_report_sent_notice">BLYD отправил отчёт о беспроводном подключении на GitHub.</string>
+</resources>

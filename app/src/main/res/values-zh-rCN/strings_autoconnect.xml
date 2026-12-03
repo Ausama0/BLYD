@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoconnect_title">自动连接</string>
+    <string name="autoconnect_body">BLYD 打开时（例如启动车辆时），会自动连接上次使用的手机，就像你按下了“连接手机”。</string>
+    <string name="autoconnect_on">开：BLYD 打开时自动连接</string>
+    <string name="autoconnect_off">关：需要你手动按“连接手机”</string>
+    <string name="autoconnect_status">正在自动连接你的手机…</string>
+</resources>

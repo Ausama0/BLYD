@@ -132,6 +132,14 @@ class ConnectionSetupFragment : Fragment() {
             button(box, getString(R.string.setup_review_app_permissions)) { findNavController().navigate(R.id.permissionsFragment) }
             button(box, getString(R.string.setup_done_return_to_diauto)) { requireActivity().finish() }.isEnabled = !pendingCarHotspotSetup
         }
+        card(root, getString(R.string.autoconnect_title)) { box ->
+            text(box, getString(R.string.autoconnect_body), 16)
+            val on = com.andrerinas.openheadunit.utils.AutoConnectOnStart.isEnabled(requireContext())
+            button(box, getString(if (on) R.string.autoconnect_on else R.string.autoconnect_off), selected = on) {
+                com.andrerinas.openheadunit.utils.AutoConnectOnStart.setEnabled(requireContext(), !on)
+                render()
+            }
+        }
         card(root, getString(R.string.setup_prefer_a_cable)) { box ->
             text(box, getString(R.string.setup_usb_instructions), 16)
         }

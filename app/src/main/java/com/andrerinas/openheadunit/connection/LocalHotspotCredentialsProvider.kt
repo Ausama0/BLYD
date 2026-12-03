@@ -434,6 +434,10 @@ class LocalHotspotCredentialsProvider(private val context: Context, private val 
                                 ready = credentials
                                 readySinceMs = SystemClock.elapsedRealtime()
                                 servingBand = band
+                                com.andrerinas.openheadunit.utils.WirelessStatus.setNetworkDetail(
+                                    "App hotspot · ${band.label}" + (liveMhz?.let { " ($it MHz)" } ?: "") +
+                                        (if (band == Band.GHZ_5) "" else " · picture limited for this link")
+                                )
                                 AppLog.i("LocalHotspot: ready on ${candidate.name} band=${band.label}" +
                                     (liveMhz?.let { " ($it MHz)" } ?: "") + "; " +
                                     (if (band == Band.GHZ_5) "full video" else "a session on it is asked for at most 720p / 30 fps") +

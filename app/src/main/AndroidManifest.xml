@@ -11,6 +11,10 @@
             <action android:name="android.settings.WIFI_SETTINGS" />
         </intent>
         <package android:name="com.byd.clusterdebug" />
+        <package android:name="com.ts.appservice.caradapter" />
+        <package android:name="com.byd.containerservice" />
+        <package android:name="com.byd.automap" />
+        <package android:name="com.byd.launchermap" />
         <package android:name="com.byd.amapservice" />
         <package android:name="com.example.amapservice" />
         <package android:name="com.ts.car.someip.service" />
@@ -80,6 +84,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- In-app updates: BLYD installs its own newer release (utils/update). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".App"
@@ -315,6 +321,11 @@
                 <action android:name="android.net.wifi.STATE_CHANGE" />
             </intent-filter>
         </receiver>
+
+        <!-- Answers from Android's installer about an in-app update (utils/update). -->
+        <receiver
+            android:name=".utils.update.UpdateInstallReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".main.AutomationActivity"

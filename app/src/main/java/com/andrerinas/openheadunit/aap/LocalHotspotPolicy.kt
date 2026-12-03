@@ -116,6 +116,33 @@ object LocalHotspotPolicy {
     fun capsVideo(wirelessSession: Boolean, appHotspotRoute: Boolean, band: Band?): Boolean =
         wirelessSession && appHotspotRoute && band != Band.GHZ_5
 
+    /**
+     * The ceiling when the session can use H.265 instead: 1080p. HEVC carries about the same
+     * picture in roughly half the bits H.264 needs, so 1080p H.265 fits the 2.4 GHz link that
+     * 720p H.264 was capped for, and the picture is sharper on a 1080p-class car screen.
+     */
+    val HEVC_CAPPED_RESOLUTION: Settings.Resolution = Settings.Resolution._1920x1080
+
+    /**
+     * Whether a capped session asks for H.265 at [HEVC_CAPPED_RESOLUTION] rather than H.264 at
+     * [CAPPED_RESOLUTION]. Automatic codec choice uses it only on a decoder known to be reliable
+     * (hardware HEVC on Qualcomm, Samsung, Google or high-end MediaTek); an explicit H.265 choice
+     * uses it wherever HEVC decodes at all; an explicit H.264 choice never does.
+     */
+    fun usesHevc(caps: Boolean, codecSetting: String, hevcReliable: Boolean, hevcSupported: Boolean): Boolean = when {
+        !caps -> false
+        codecSetting == "H.265" -> hevcSupported
+        codecSetting == "Auto" -> hevcReliable
+        else -> false
+    }
+
+    /** The resolution ceiling for a capped session, by codec. */
+    fun ceiling(caps: Boolean, hevc: Boolean): Settings.Resolution? = when {
+        !caps -> null
+        hevc -> HEVC_CAPPED_RESOLUTION
+        else -> CAPPED_RESOLUTION
+    }
+
     /** Only ever lowers: a user already on 30 stays there, and nobody is raised to 60. */
     fun cappedFrameRate(fpsLimit: Int, caps: Boolean): Int =
         if (caps) minOf(fpsLimit, CAPPED_FRAME_RATE) else fpsLimit

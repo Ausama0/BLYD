@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_section_title">Обновления</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_download_and_install">Скачать и установить</string>
+    <string name="update_install">Установить</string>
+    <string name="update_cancel_download">Остановить загрузку</string>
+    <string name="update_try_again">Повторить</string>
+    <string name="update_open_download_page">Открыть страницу загрузки</string>
+    <string name="update_later">Позже</string>
+
+    <string name="update_status_installed">Установлена версия BLYD %1$s</string>
+    <string name="update_status_checking">Проверка обновлений…</string>
+    <string name="update_status_up_to_date">BLYD %1$s — последняя версия.</string>
+    <string name="update_status_available">Доступна версия BLYD %1$s.</string>
+    <string name="update_status_available_page">BLYD %1$s доступна на странице загрузки.</string>
+    <string name="update_status_downloading">Загрузка BLYD %1$s…</string>
+    <string name="update_status_downloading_progress">Загрузка BLYD %1$s… %2$s</string>
+    <string name="update_status_ready">BLYD %1$s загружена и проверена. Нажмите «Установить».</string>
+    <string name="update_status_installing">Установка BLYD %1$s. Подтвердите на экране, который покажет Android.</string>
+
+    <string name="update_failed_detail">%1$s (%2$s)</string>
+    <string name="update_failed_no_internet">В автомобиле нет подключения к интернету. Подключите его к интернету и повторите попытку.</string>
+    <string name="update_failed_unreachable">Не удалось связаться с GitHub. Проверьте подключение автомобиля к интернету и повторите попытку.</string>
+    <string name="update_failed_rate_limited">GitHub получает слишком много запросов из этой сети. Подождите час и повторите попытку.</string>
+    <string name="update_failed_bad_answer">GitHub вернул неожиданный ответ. Повторите попытку через несколько минут.</string>
+    <string name="update_failed_download">Загрузка не завершилась. Проверьте подключение к интернету и повторите попытку.</string>
+    <string name="update_failed_no_checksum">Для APK этого выпуска не опубликована контрольная сумма, поэтому он не был загружен.</string>
+    <string name="update_failed_checksum">Загруженный файл не совпал с опубликованной контрольной суммой и был удалён. Повторите попытку.</string>
+    <string name="update_failed_no_space">В автомобиле недостаточно свободного места для обновления.</string>
+    <string name="update_failed_not_apk">Загруженный файл не является приложением и был удалён.</string>
+    <string name="update_failed_other_app">Загруженный файл — не BLYD, поэтому он был удалён.</string>
+    <string name="update_failed_not_newer">Загруженный файл не новее установленной версии BLYD.</string>
+    <string name="update_failed_other_signer">Загруженный файл не подписан разработчиками BLYD, поэтому он был удалён.</string>
+    <string name="update_failed_install">Android не установил обновление.</string>
+
+    <string name="update_available_title">Доступна версия BLYD %1$s</string>
+    <string name="update_available_no_notes">Новая версия BLYD готова к загрузке.</string>
+    <string name="update_test_build_message">Это тестовая сборка BLYD, поэтому она не может сама устанавливать официальные обновления. Установите BLYD %1$s со страницы загрузки:\n%2$s</string>
+    <string name="update_old_android_message">Эта версия Android не позволяет устанавливать обновления из BLYD. Установите BLYD %1$s со страницы загрузки:\n%2$s</string>
+    <string name="update_permission_title">Разрешите BLYD устанавливать обновления</string>
+    <string name="update_permission_message">Android запрашивает ваше разрешение, прежде чем BLYD сможет сам устанавливать обновления.\n\nНа следующем экране разрешите BLYD устанавливать приложения, затем вернитесь сюда.</string>
+    <string name="update_open_settings">Открыть настройки</string>
+    <string name="update_try_anyway">Всё равно попробовать</string>
+    <string name="update_settings_missing">В этом автомобиле нет экрана для этой настройки. Android спросит разрешение при установке обновления.</string>
+    <string name="update_permission_still_missing">BLYD всё ещё не может устанавливать приложения.</string>
+    <string name="update_browser_missing">Браузер не открылся. Откройте %1$s</string>
+    <string name="update_installed">BLYD обновлён до версии %1$s</string>
+</resources>

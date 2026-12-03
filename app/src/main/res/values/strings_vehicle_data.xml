@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_data_title">Car data for Android Auto</string>
+    <string name="vehicle_data_summary">Tells Android Auto the car\'s speed and gear, so it knows when the car is parked. While the car moves, Android Auto then limits typing and video, as in cars with it built in. Applies at the next connection.</string>
+    <string name="vehicle_data_found">Found on this car: %1$s</string>
+    <string name="vehicle_data_not_found">This car does not let BLYD read its speed or gear, so Android Auto is not changed.</string>
+    <string name="vehicle_data_not_checked">Not checked yet. Connect a phone once.</string>
+    <string name="vehicle_data_item_speed">speed</string>
+    <string name="vehicle_data_item_gear">gear</string>
+    <string name="vehicle_data_item_battery">battery level</string>
+    <string name="vehicle_data_list_separator">", "</string>
+    <string name="vehicle_data_battery_note">The battery level is shown in the diagnostic report only: this version of Android Auto has no place for it.</string>
+    <string name="night_mode_car_signal_byd_hint">On BYD cars this follows the car\'s own day and night theme.</string>
+</resources>

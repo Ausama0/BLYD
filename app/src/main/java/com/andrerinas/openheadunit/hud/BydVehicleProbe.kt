@@ -39,7 +39,7 @@ internal object BydVehicleProbe {
                 "guidance is sent to ${BydNavigationOutputs.describe(context)}"
             )
         }
-        section(out, "Navigation packages (looked up by name)") { knownPackages(context) }
+        section(out, "Navigation and vehicle-data packages (looked up by name)") { knownPackages(context) }
         section(out, "Related packages") { relatedPackages(context) }
         section(out, "Displays") { displays(context) }
         section(out, "Dashboard map") { dashboardMap(context) }
@@ -72,9 +72,14 @@ internal object BydVehicleProbe {
      * come back empty on firmware that hides the installed-app list from ordinary apps (two
      * DiLink 5.1 reports said "(none)" while one of these was answering), and an empty list then
      * reads as "not installed".
+     *
+     * The TS car adapter is the vehicle-data service an ordinary app can bind
+     * (vehicle/TsCarAdapterSource); like the others it reads "not found" while the manifest's
+     * `<queries>` does not name it.
      */
     private fun knownPackages(context: Context): List<String> =
-        (listOf("com.byd.clusterdebug") + BydClusterOutput.PACKAGES + "com.ts.car.someip.service").map { name ->
+        (listOf("com.byd.clusterdebug") + BydClusterOutput.PACKAGES + "com.ts.car.someip.service" +
+            com.andrerinas.openheadunit.vehicle.TsCarAdapterSource.PACKAGE).map { name ->
             val info = runCatching { context.packageManager.getPackageInfo(name, 0) }.getOrNull()
             if (info == null) "$name: not found"
             else {

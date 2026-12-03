@@ -94,6 +94,8 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
             || action == "cn.kuwo.kwmusicauto.action.MEDIA_BUTTON") {
             val event = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
             if (event != null) {
+                // Lets a code Android Auto cannot take be logged with its scan code and source.
+                com.andrerinas.openheadunit.aap.KeyCode.noteKeyEvent(event, "broadcast $action")
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     handleKey(context, event.keyCode, true)
                 } else if (event.action == KeyEvent.ACTION_UP) {
@@ -111,9 +113,12 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
                         "play", "start" -> handleClick(context, KeyEvent.KEYCODE_MEDIA_PLAY)
                         "pause" -> handleClick(context, KeyEvent.KEYCODE_MEDIA_PAUSE)
                         "togglepause", "playpause" -> handleClick(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                        else -> logUnhandled(action, intent, "command '${cmd.take(40).replace(SECRET_LIKE, "[…]")}'")
                     }
                 } else if (key != null) {
                     handleClick(context, key)
+                } else {
+                    logUnhandled(action, intent, "no key event, command or key code")
                 }
             }
             return
@@ -150,6 +155,21 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
             "com.eryanet.media.pause" -> handleClick(context, 2005)
             "com.bz.action.phone.pickup" -> handleClick(context, 3001)
             "com.bz.action.phone.hangup" -> handleClick(context, 3002)
+            else -> logUnhandled(action, intent, "no handler for this action")
         }
     }
+
+    /**
+     * A key broadcast that sent nothing to Android Auto. Only the extras' names are listed, never
+     * their values, and a name that would read like a secret is left out.
+     */
+    private fun logUnhandled(action: String, intent: Intent, why: String) {
+        val extras = runCatching { intent.extras?.keySet()?.sorted() }.getOrNull().orEmpty()
+            .filterNot { SECRET_LIKE.containsMatchIn(it) }
+            .take(12)
+        AppLog.w("CarKeyReceiver: unhandled key broadcast $action ($why); extras=" +
+            extras.ifEmpty { listOf("none") }.joinToString())
+    }
 }
+
+private val SECRET_LIKE = Regex("(?i)password|passphrase|psk|token|private.?key|payload|hex")

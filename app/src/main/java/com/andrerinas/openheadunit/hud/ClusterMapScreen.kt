@@ -279,9 +279,15 @@ internal class ClusterMapScreen(
             val display = findDisplay(context)
             if (display == null) {
                 AppLog.w("ClusterMap: no BYD dashboard display among ${describeDisplays(context)}")
+                // DiLink 5.0 creates its dashboard layers at run time; open the map when one appears.
+                if (DiLink50.onThisUnit) waitForDisplay(context)
                 return
             }
-            if (!ClusterMapConfig.measured(Build.FINGERPRINT)) {
+            stopWaitingForDisplay()
+            if (DiLink50.onThisUnit) {
+                AppLog.i("ClusterMap: DiLink 5.0 firmware; using ${display.name} (${DiLink50.MAP_LAYER} is the layer " +
+                    "DiPlay verified on DiLink 5.0) of ${describeDisplays(context)}. The dashboard shows it in Small or Full screen navi.")
+            } else if (!ClusterMapConfig.measured(Build.FINGERPRINT)) {
                 // The layer is a guess here, and a map on a layer the cluster never shows looks
                 // exactly like a working one in the log (#64). Say which layers there were.
                 AppLog.i("ClusterMap: no measured layout for this firmware; using ${display.name} of ${describeDisplays(context)}")
@@ -327,6 +333,7 @@ internal class ClusterMapScreen(
 
         /** The session ended. */
         fun dismiss() {
+            stopWaitingForDisplay()
             closeWindow(keepSurface = false)
             // A surface kept for a move that never found its window is released here.
             releaseSharedSurface("session ended")
@@ -354,6 +361,10 @@ internal class ClusterMapScreen(
                 val layer = if (theme == ClusterMapConfig.Theme.MAP) "shared_${DILINK5_BASE}_0" else "shared_${DILINK5_BASE}_1"
                 return displays.firstOrNull { it.name == layer }
             }
+            // DiLink 5.0: the shared full layer DiPlay verified there first; the base layer is hidden on it.
+            if (DiLink50.onThisUnit) {
+                DiLink50.clusterLayer(displays.map { it.name })?.let { name -> displays.firstOrNull { it.name == name } }?.let { return it }
+            }
             // DiLink 5: the base projection display, else its full-map layer (_0).
             displays.firstOrNull { it.name == DILINK5_BASE }?.let { return it }
             displays.firstOrNull { it.name.contains(DILINK5_BASE) && it.name.endsWith("_0") }?.let { return it }
@@ -363,6 +374,41 @@ internal class ClusterMapScreen(
                 val size = sizeOf(d)
                 d.name == DILINK4_NAME && ((size.x == 1920 && size.y == 720) || (size.x == 1280 && size.y == 480))
             }
+        }
+
+        private var displayWatch: Pair<DisplayManager, DisplayManager.DisplayListener>? = null
+
+        /**
+         * DiLink 5.0 only: the dashboard layers are virtual displays the firmware creates at run time
+         * (displays 3 and 4 in DiPlay #1069), so they can still be missing when BLYD starts with the car.
+         * Opens the map once one appears, while the session lasts. Main thread.
+         */
+        private fun waitForDisplay(context: Context) {
+            if (displayWatch != null) return
+            val manager = context.applicationContext.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return
+            val listener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) {
+                    val target = showContext?.get() ?: return
+                    val display = runCatching { findDisplay(target) }.getOrNull() ?: return
+                    if (display.displayId != displayId) return
+                    AppLog.i("ClusterMap: dashboard display ${display.displayId}:${display.name} appeared; opening the map")
+                    show(target)
+                }
+                override fun onDisplayRemoved(displayId: Int) = Unit
+                override fun onDisplayChanged(displayId: Int) = Unit
+            }
+            runCatching { manager.registerDisplayListener(listener, Handler(Looper.getMainLooper())) }
+                .onSuccess {
+                    displayWatch = manager to listener
+                    AppLog.i("ClusterMap: DiLink 5.0: waiting for the dashboard display to appear")
+                }
+                .onFailure { AppLog.w("ClusterMap: cannot watch for the dashboard display: ${it.message}") }
+        }
+
+        private fun stopWaitingForDisplay() {
+            val (manager, listener) = displayWatch ?: return
+            displayWatch = null
+            runCatching { manager.unregisterDisplayListener(listener) }
         }
 
         fun describeDisplays(context: Context): String =

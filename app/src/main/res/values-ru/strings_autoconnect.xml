@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoconnect_title">Подключаться автоматически</string>
+    <string name="autoconnect_body">Когда BLYD открывается (например, при запуске автомобиля), он сам подключается к последнему телефону, как будто вы нажали «Подключить телефон».</string>
+    <string name="autoconnect_on">Включено: подключается при открытии BLYD</string>
+    <string name="autoconnect_off">Выключено: нажимайте «Подключить телефон» сами</string>
+    <string name="autoconnect_status">Автоматическое подключение к телефону…</string>
+</resources>

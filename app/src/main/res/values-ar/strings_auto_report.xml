@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_report_switch">إرسال تقرير تلقائياً عند فشل الاتصال اللاسلكي</string>
+    <string name="auto_report_hint">عند فشل الاتصال اللاسلكي، ينتظر BLYD مدة 25 ثانية ثم يرفع التقرير كـ gist سري بتسجيل دخولك إلى GitHub. تقرير واحد كل 15 دقيقة على الأكثر، و6 تقارير في اليوم. لا يُرسل شيء دون إنترنت.</string>
+    <string name="auto_report_needs_sign_in">أرسل تقريراً إلى GitHub مرة واحدة لتسجيل الدخول، وبعدها يمكنك تفعيل هذا الخيار.</string>
+    <string name="auto_report_sent_notice">أرسل BLYD تقريراً عن الاتصال اللاسلكي إلى GitHub.</string>
+</resources>

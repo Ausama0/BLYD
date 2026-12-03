@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="byd_dilink50_standalone_hud_title">DiLink 5.0：试用 DiLink 5.1 的抬头显示通道（实验）</string>
+    <string name="byd_dilink50_standalone_hud_description">将转向箭头、距离和街道名发送到比亚迪的 ClusterDebug 接收器（已在 DiLink 5.1 上确认的通道），代替 SOME/IP 抬头显示服务和仪表盘广播。尚未在 DiLink 5.0 上确认。如果导航时挡风玻璃上没有显示，请关闭此项并保存诊断报告。</string>
+</resources>

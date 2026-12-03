@@ -7,15 +7,17 @@ import android.content.ServiceConnection
 import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
+import android.os.SystemClock
 import android.util.Log
+import com.andrerinas.openheadunit.utils.AppLog
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Publishes CarPlay route arrows, distance and street to BYD's native windshield HUD. */
 internal object BydHudBridge {
     private const val TAG = "DiAuto-BYD-HUD"
-    private const val SOMEIP_PACKAGE = "com.ts.car.someip.service"
-    private const val SOMEIP_CLASS = "com.ts.car.someip.service.manager.SomeIpServerService"
+    internal const val SOMEIP_PACKAGE = "com.ts.car.someip.service"
+    internal const val SOMEIP_CLASS = "com.ts.car.someip.service.manager.SomeIpServerService"
     private const val SOMEIP_ACTION = "com.ts.car.someip.SomeIpServerService"
     private const val SOMEIP_TOKEN = "ts.car.someip.sdk.ISomeIpServerInterface"
     private const val CALLBACK_TOKEN = "ts.car.someip.sdk.ISomeIpCallback"
@@ -41,6 +43,22 @@ internal object BydHudBridge {
     private var lastSendResult: Int? = null
     private var sendCount = 0L
     private var icons: Map<Int, ByteArray>? = null
+    private var refusedBinds = 0
+    private var nextBindAtMillis = 0L
+
+    /**
+     * What the diagnostic report needs from this path, which used to reach only logcat: one line per
+     * change of each outcome (bind, start, HUD acceptance), never one per 300 ms send.
+     */
+    private val notes = HashMap<String, String>()
+
+    private fun note(key: String, message: String) {
+        synchronized(notes) {
+            if (notes[key] == message) return
+            notes[key] = message
+        }
+        AppLog.i("BYD navigation (SOME/IP HUD): $message")
+    }
 
     // The gateway pings registered callbacks and drops registrations that do not answer like an AIDL stub.
     private val callback = object : Binder() {
@@ -56,6 +74,7 @@ internal object BydHudBridge {
                 data.enforceInterface(CALLBACK_TOKEN)
                 val ready = data.readInt() != 0
                 Log.i(TAG, "SOME/IP HAL ready=$ready")
+                note("hal", "the gateway reports its vehicle link ready=$ready")
                 reply?.writeNoException()
                 true
             }
@@ -87,7 +106,7 @@ internal object BydHudBridge {
     }
 
     private fun tick() = synchronized(lock) {
-        if (binder == null && !binding) bindLocked()
+        if (binder == null && !binding && SystemClock.elapsedRealtime() >= nextBindAtMillis) bindLocked()
         sendCurrentLocked()
     }
 
@@ -114,6 +133,8 @@ internal object BydHudBridge {
         if (accepted && !guidanceSentLogged) {
             guidanceSentLogged = true
             Log.i(TAG, "HUD experiment B (300ms repeat, fixed field2=2): gateway accepted guidance; rendering unconfirmed")
+            note("guidance", "the gateway accepted guidance (arrow, distance, street). " +
+                "Android does not report whether the HUD draws it; check the windshield.")
         }
         if (accepted) showing = true
     }
@@ -123,6 +144,7 @@ internal object BydHudBridge {
         if (!sendLocked(BydHudPayload.clear())) return
         showing = false
         guidanceSentLogged = false
+        note("guidance", "guidance cleared")
     }
 
     // Arrow-less maneuvers (roundabouts, destination) are only visible through the field-8 icon.
@@ -152,11 +174,27 @@ internal object BydHudBridge {
                 type = appContext.packageName
             }
             binding = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
-            Log.i(TAG, "bindService=$binding")
+            if (binding) {
+                Log.i(TAG, "bindService=true")
+                refusedBinds = 0
+                note("bind", "bind to $SOMEIP_PACKAGE requested")
+            } else {
+                refused(null)
+            }
         } catch (error: Throwable) {
             binding = false
-            Log.w(TAG, "cannot bind SOME/IP service", error)
+            if (refusedBinds == 0) Log.w(TAG, "cannot bind SOME/IP service", error)
+            refused(error)
         }
+    }
+
+    // A refused bind backs off (300 ms doubling to a minute) instead of retrying on every 300 ms tick.
+    private fun refused(error: Throwable?) {
+        refusedBinds++
+        nextBindAtMillis = SystemClock.elapsedRealtime() + BydHudProtocol.bindRetryMillis(refusedBinds)
+        if (refusedBinds == 1) Log.i(TAG, "bindService=false; retrying with backoff up to ${BydHudProtocol.MAX_BIND_RETRY_MILLIS / 1000}s")
+        note("bind", if (error != null) "cannot bind $SOMEIP_PACKAGE (${error.javaClass.simpleName}: ${error.message}); retrying up to once a minute"
+            else "Android refused to bind $SOMEIP_PACKAGE (bindService=false); retrying up to once a minute")
     }
 
     private fun onGatewayCallback(action: () -> Unit) {
@@ -176,6 +214,8 @@ internal object BydHudBridge {
             // Firmware explicitly treats 13 as an already-started service.
             started = BydHudProtocol.serviceStarted(startResult)
             Log.i(TAG, "SOME/IP connected, callback=$registered startResult=$startResult started=$started")
+            note("connect", "connected; callback registration=$registered, start of the HUD service=$startResult " +
+                if (started) "(started)" else "(refused, so nothing is sent; 0 or 13 mean started)")
             showing = false
             sendCurrentLocked()
         }
@@ -184,10 +224,17 @@ internal object BydHudBridge {
         override fun onServiceDisconnected(name: ComponentName) = onGatewayCallback {
             binder = null
             started = false
+            note("connect", "the gateway disconnected; Android reconnects it when it restarts")
         }
 
-        override fun onBindingDied(name: ComponentName) = onGatewayCallback { resetBindingLocked() }
-        override fun onNullBinding(name: ComponentName) = onGatewayCallback { resetBindingLocked() }
+        override fun onBindingDied(name: ComponentName) = onGatewayCallback {
+            note("connect", "the binding died; binding again")
+            resetBindingLocked()
+        }
+        override fun onNullBinding(name: ComponentName) = onGatewayCallback {
+            note("connect", "the gateway returned no interface to BLYD (null binding)")
+            resetBindingLocked()
+        }
     }
 
     private inline fun transactLocked(code: Int, returnsValue: Boolean = true, write: (Parcel) -> Unit): Int {
@@ -223,6 +270,8 @@ internal object BydHudBridge {
             Log.i(TAG, "HUD fireEvent count=$sendCount result=$result bytes=${payload.size}")
             lastSendResult = result
         }
+        note("send", if (result == 0) "the gateway accepts HUD messages (result 0)"
+            else "the gateway refused a HUD message (result $result); retrying every ${BydHudProtocol.REPEAT_MILLIS} ms")
         if (result != 0) {
             if (binder?.isBinderAlive != true) resetBindingLocked()
         }

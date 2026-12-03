@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoconnect_title">Conectar automáticamente</string>
+    <string name="autoconnect_body">Cuando BLYD se abre (por ejemplo, al arrancar el coche), se conecta solo a tu último teléfono, como si pulsaras Conectar teléfono.</string>
+    <string name="autoconnect_on">Activado: se conecta al abrir BLYD</string>
+    <string name="autoconnect_off">Desactivado: pulsa Conectar teléfono tú mismo</string>
+    <string name="autoconnect_status">Conectando con tu teléfono automáticamente…</string>
+</resources>

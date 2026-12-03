@@ -98,8 +98,98 @@ object KeyCode {
         if (keyCode == BYD_VOICE_LONG_PRESS && isByd)
             return KeyEvent.KEYCODE_SEARCH
 
-        // Return KEYCODE_UNKNOWN for anything else to avoid sending invalid codes to AA
-        AppLog.w("KeyCode: Unknown or unsupported keycode $keyCode - returning KEYCODE_UNKNOWN")
+        // Return KEYCODE_UNKNOWN for anything else to avoid sending invalid codes to AA. Every such
+        // event is logged with what produced it, so a report from a car says what its buttons send.
+        AppLog.w(describeUnhandled(keyCode, keyName(keyCode), originOf(keyCode)))
         return KeyEvent.KEYCODE_UNKNOWN
     }
+
+    /**
+     * Where a key code last arrived as a [KeyEvent]: what convert() cannot see by itself, kept so an
+     * unhandled code is logged with its scan code, input source and device.
+     */
+    internal data class KeyOrigin(
+        val scanCode: Int,
+        val source: Int,
+        val deviceId: Int,
+        val device: String?,
+        val path: String,
+        val atMs: Long,
+    )
+
+    private const val ORIGIN_MAX_AGE_MS = 5_000L
+
+    private val origins = object : LinkedHashMap<Int, KeyOrigin>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, KeyOrigin>?): Boolean = size > 32
+    }
+
+    /**
+     * Call where a [KeyEvent] arrives (the projection screen, the media session, key broadcasts)
+     * before handing its code on. [path] names the route, e.g. "projection".
+     */
+    fun noteKeyEvent(event: KeyEvent, path: String) {
+        val origin = KeyOrigin(event.scanCode, event.source, event.deviceId, builtInDeviceName(event.deviceId),
+            path, android.os.SystemClock.uptimeMillis())
+        synchronized(origins) { origins[event.keyCode] = origin }
+    }
+
+    private fun originOf(keyCode: Int): KeyOrigin? {
+        val origin = synchronized(origins) { origins[keyCode] } ?: return null
+        return origin.takeIf { android.os.SystemClock.uptimeMillis() - it.atMs <= ORIGIN_MAX_AGE_MS }
+    }
+
+    /** The device's name for built-in input devices only: an external one may carry a name its owner gave it. */
+    private fun builtInDeviceName(deviceId: Int): String? = try {
+        val device = android.view.InputDevice.getDevice(deviceId)
+        if (device != null && android.os.Build.VERSION.SDK_INT >= 29 && !device.isExternal) device.name else null
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Android's name for a code; BYD firmware names its own codes too (e.g. KEYCODE_AUTO_MEDIA_VOICE_LP). */
+    private fun keyName(keyCode: Int): String = try {
+        KeyEvent.keyCodeToString(keyCode)
+    } catch (_: Throwable) {
+        keyCode.toString()
+    }
+
+    /** The log line for a key BLYD does not send to Android Auto. */
+    internal fun describeUnhandled(keyCode: Int, name: String, origin: KeyOrigin?): String {
+        val line = StringBuilder("KeyCode: unhandled key ").append(keyCode).append(" (").append(name).append(')')
+        if (origin == null) {
+            line.append(", scancode and source unknown (not seen as a key event)")
+        } else {
+            line.append(", scancode=").append(origin.scanCode)
+                .append(", source=0x").append(Integer.toHexString(origin.source))
+                .append(" (").append(sourceNames(origin.source)).append(')')
+                .append(", device=").append(origin.deviceId)
+            origin.device?.let { line.append(" '").append(it).append('\'') }
+            line.append(", via ").append(origin.path)
+        }
+        return line.append(" - not sent to Android Auto").toString()
+    }
+
+    /** Names of the input source classes in [source], e.g. "keyboard" for 0x101. */
+    internal fun sourceNames(source: Int): String {
+        val known = listOf(
+            android.view.InputDevice.SOURCE_KEYBOARD to "keyboard",
+            android.view.InputDevice.SOURCE_DPAD to "dpad",
+            android.view.InputDevice.SOURCE_GAMEPAD to "gamepad",
+            android.view.InputDevice.SOURCE_TOUCHSCREEN to "touchscreen",
+            android.view.InputDevice.SOURCE_MOUSE to "mouse",
+            android.view.InputDevice.SOURCE_TRACKBALL to "trackball",
+            android.view.InputDevice.SOURCE_TOUCHPAD to "touchpad",
+            android.view.InputDevice.SOURCE_JOYSTICK to "joystick",
+            ROTARY_ENCODER to "rotary",
+        )
+        val names = known.filter { (bits, _) -> (source and bits) == bits }.map { it.second }
+        return when {
+            source == 0 -> "none"
+            names.isEmpty() -> "other"
+            else -> names.joinToString("+")
+        }
+    }
+
+    /** InputDevice.SOURCE_ROTARY_ENCODER (API 26), written out for minSdk 16. */
+    private const val ROTARY_ENCODER = 0x00400000
 }

@@ -35,11 +35,20 @@ class ServiceDiscoveryResponse(private val context: Context)
                     NativeTransport.fromSetting(settings.nativeApTransport) == NativeTransport.LOCAL_HOTSPOT,
                 band = appHotspotBand,
             )
-            HeadUnitScreenConfig.setLinkCeiling(if (appHotspotCap) LocalHotspotPolicy.CAPPED_RESOLUTION else null)
+            // With a decoder that handles it, H.265 lifts the cap to 1080p over the same link.
+            val appHotspotHevc = LocalHotspotPolicy.usesHevc(
+                caps = appHotspotCap,
+                codecSetting = settings.videoCodec,
+                hevcReliable = appHotspotCap && com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcReliable(),
+                hevcSupported = appHotspotCap && com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcSupported(),
+            )
+            val appHotspotCeiling = LocalHotspotPolicy.ceiling(appHotspotCap, appHotspotHevc)
+            HeadUnitScreenConfig.setLinkCeiling(appHotspotCeiling)
             val frameRateToRequest = LocalHotspotPolicy.cappedFrameRate(settings.fpsLimit, appHotspotCap)
             if (appHotspotCap) {
                 AppLog.i("[ServiceDiscovery] App hotspot on ${appHotspotBand?.label ?: "an unknown band"}: asking for at most " +
-                    "${LocalHotspotPolicy.CAPPED_RESOLUTION.resName} and ${LocalHotspotPolicy.CAPPED_FRAME_RATE} fps")
+                    "${appHotspotCeiling?.resName} and ${LocalHotspotPolicy.CAPPED_FRAME_RATE} fps" +
+                    (if (appHotspotHevc) " in H.265" else " in H.264"))
             }
             // Initialize HeadUnitScreenConfig with actual physical screen dimensions
             HeadUnitScreenConfig.init(context, context.resources.displayMetrics, settings)
@@ -59,7 +68,11 @@ class ServiceDiscoveryResponse(private val context: Context)
                     // Always announce Night sensor, as we control it via NightModeManager
                     sources.addSensors(makeSensorType(Sensors.SensorType.NIGHT))
                     AppLog.i("[ServiceDiscovery] Announcing NIGHT sensor support. Strategy: ${settings.nightMode}")
-                    
+
+                    // The car's speed, gear and parking brake, only where this unit let BLYD read them
+                    // in this process and the setting is on; otherwise nothing is added.
+                    com.andrerinas.openheadunit.vehicle.VehicleDataHub.sensorsToAnnounce(context, settings)
+                        .forEach { sources.addSensors(makeSensorType(it)) }
                 }.build()
             }.build()
 
@@ -87,10 +100,12 @@ class ServiceDiscoveryResponse(private val context: Context)
                             Media.MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP
                         }
                         "Auto" -> {
-                            // Only use H.265 in Auto mode for 4K or if explicitly needed, 
-                            // otherwise prefer stable H.264
+                            // Only use H.265 in Auto mode for 4K, or for the app hotspot's capped
+                            // link where it buys 1080p; otherwise prefer stable H.264
                             val negotiatedResolution = HeadUnitScreenConfig.negotiatedResolutionType
-                            if (negotiatedResolution == Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._3840x2160 &&
+                            if (appHotspotHevc) {
+                                Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265
+                            } else if (negotiatedResolution == Control.Service.MediaSinkService.VideoConfiguration.VideoCodecResolutionType._3840x2160 &&
                                 com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcReliable()) {
                                 Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265
                             } else {

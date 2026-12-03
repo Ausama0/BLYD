@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="byd_dilink50_standalone_hud_title">DiLink 5.0: попробовать путь HUD из DiLink 5.1 (экспериментально)</string>
+    <string name="byd_dilink50_standalone_hud_description">Отправляет стрелку, расстояние и название улицы приёмнику ClusterDebug от BYD (путь, подтверждённый на DiLink 5.1) вместо службы HUD SOME/IP и рассылки на приборную панель. На DiLink 5.0 пока не подтверждено. Если во время маршрута на лобовом стекле ничего не появляется, выключите этот параметр и сохраните диагностический отчёт.</string>
+</resources>

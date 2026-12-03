@@ -245,6 +245,9 @@ internal class AapControlSensor(
         aapTransport.send(msg)
         aapTransport.startSensor(request.type.number)
 
+        // Speed, gear, parking brake and driving status from the car, where a source was verified.
+        com.andrerinas.openheadunit.vehicle.VehicleDataHub.onSensorStarted(context, aapTransport, request.type.number)
+
         if (request.type == Sensors.SensorType.NIGHT) {
             AppLog.i("Night sensor requested. Triggering immediate update.")
             val intent = Intent(AapService.ACTION_REQUEST_NIGHT_MODE_UPDATE)

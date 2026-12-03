@@ -59,6 +59,8 @@ object SettingsBackupManager {
         "stretch_to_fill" to ValueType.BOOLEAN,
         "forced_scale" to ValueType.BOOLEAN,
         "hud_mirroring" to ValueType.BOOLEAN,
+        "byd-dilink50-standalone-hud" to ValueType.BOOLEAN,
+        "vehicle-data-sensors" to ValueType.BOOLEAN,
         "ui-scale-home-percent" to ValueType.INT,
         "ui-scale-settings-percent" to ValueType.INT,
         "mic-sample-rate" to ValueType.INT,

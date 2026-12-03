@@ -67,6 +67,11 @@ object WirelessStatus {
         val problems: List<Problem> = emptyList(),
         /** elapsedRealtime() of the last change. */
         val updatedAt: Long = 0L,
+        /**
+         * Which network BLYD made and on which band, e.g. "Wi-Fi Direct · 5 GHz (5180 MHz)". Shown
+         * under "Wi-Fi network ready", because the band decides how smooth the picture can be.
+         */
+        val networkDetail: String? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -92,7 +97,13 @@ object WirelessStatus {
 
     /** A session is up over Wi-Fi: every step happened, and nothing stands in the way. */
     fun connected() = _state.update {
-        State(steps = Step.values().associateWith { StepState.OK }, problems = emptyList(), updatedAt = now())
+        State(steps = Step.values().associateWith { StepState.OK }, problems = emptyList(), updatedAt = now(),
+            networkDetail = it.networkDetail)
+    }
+
+    /** What network the phone is given, or null when there is none. */
+    fun setNetworkDetail(detail: String?) = _state.update { s ->
+        if (s.networkDetail == detail) s else s.copy(networkDetail = detail, updatedAt = now())
     }
 
     /** Raise [problem] without saying which step it stopped. Repeats are ignored. */

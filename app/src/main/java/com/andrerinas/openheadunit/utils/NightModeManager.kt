@@ -66,6 +66,23 @@ class NightModeManager(
         }
     }
 
+    // CAR_SIGNAL on a unit without the car_mode key (BYD) follows the car's day/night theme instead.
+    // BYD firmware does not reliably deliver configuration changes (DiPlay polls for the same
+    // reason), so while that fallback is in use the theme is read every few seconds.
+    private var lastCarSignalSource: CarNightSignal.Source? = null
+    private var isThemePollRunning = false
+    private val themePoll = object : Runnable {
+        override fun run() {
+            if (settings.nightMode != Settings.NightMode.CAR_SIGNAL ||
+                lastCarSignalSource == CarNightSignal.Source.CAR_MODE_KEY) {
+                isThemePollRunning = false
+                return
+            }
+            update(debounce = false)
+            handler.postDelayed(this, THEME_POLL_MS)
+        }
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == LocationUpdateIntent.action) {
@@ -81,6 +98,11 @@ class NightModeManager(
     }
 
     fun start() {
+        // The car's own data (vehicle/VehicleDataHub) is a night-mode source too, and Android Auto's
+        // service discovery reads it moments from now: checking it now, as the connection starts,
+        // means discovery does not wait. Background work; nothing happens if the user turned it off.
+        com.andrerinas.openheadunit.vehicle.VehicleDataHub.prepare(context)
+
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(LocationUpdateIntent.action)
@@ -112,6 +134,8 @@ class NightModeManager(
             isCarSignalObserverRegistered = false
         }
         handler.removeCallbacks(debounceRunnable)
+        handler.removeCallbacks(themePoll)
+        isThemePollRunning = false
     }
 
     fun resendCurrentState() {
@@ -230,11 +254,26 @@ class NightModeManager(
                 val carMode = try {
                     SystemSettings.System.getInt(context.contentResolver, "car_mode")
                 } catch (_: Exception) { -1 }
-                if (carMode >= 0) {
-                    isNight = carMode != 0
-                    AppLog.d("NightModeManager: CAR_SIGNAL car_mode=$carMode isNight=$isNight")
+                // Without that key (BYD), the car's headlights where a source reports them, else
+                // the car's own day/night theme. Added after the key, which keeps priority.
+                val signal = CarNightSignal.resolve(
+                    carMode,
+                    headlights = if (carMode >= 0) null else com.andrerinas.openheadunit.vehicle.VehicleDataHub.headlights(),
+                    systemNight = if (carMode >= 0) null else CarNightSignal.readSystemNight(context),
+                )
+                if (signal != null) {
+                    isNight = signal.isNight
+                    if (signal.source != lastCarSignalSource) {
+                        AppLog.i("NightModeManager: CAR_SIGNAL follows ${signal.source.label}")
+                        lastCarSignalSource = signal.source
+                    }
+                    AppLog.d("NightModeManager: CAR_SIGNAL car_mode=$carMode source=${signal.source} isNight=$isNight")
+                    if (signal.source != CarNightSignal.Source.CAR_MODE_KEY && !isThemePollRunning) {
+                        isThemePollRunning = true
+                        handler.postDelayed(themePoll, THEME_POLL_MS)
+                    }
                 } else {
-                    AppLog.w("NightModeManager: CAR_SIGNAL key 'car_mode' not present; keeping previous state")
+                    AppLog.w("NightModeManager: CAR_SIGNAL key 'car_mode' not present and no car day/night signal; keeping previous state")
                     isNight = lastEmittedValue ?: false
                 }
             }
@@ -282,6 +321,11 @@ class NightModeManager(
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    private companion object {
+        /** How often the car's day/night theme is read while CAR_SIGNAL follows it. */
+        const val THEME_POLL_MS = 5_000L
+    }
 
     private fun readBrightness(): Int {
         // On API 28+ (Android 9+) the brightness slider primarily writes to

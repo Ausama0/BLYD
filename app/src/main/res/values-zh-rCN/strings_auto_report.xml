@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_report_switch">无线连接失败时自动发送报告</string>
+    <string name="auto_report_hint">无线连接失败时，BLYD 会等待 25 秒，然后使用你的 GitHub 登录将报告上传为私密 gist。每 15 分钟最多一份，每天最多 6 份。没有网络时不会发送。</string>
+    <string name="auto_report_needs_sign_in">先向 GitHub 发送一次报告以完成登录，之后即可开启此选项。</string>
+    <string name="auto_report_sent_notice">BLYD 已将无线连接报告发送到 GitHub。</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_section_title">Actualizaciones</string>
+    <string name="update_check">Buscar actualizaciones</string>
+    <string name="update_download_and_install">Descargar e instalar</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_cancel_download">Detener la descarga</string>
+    <string name="update_try_again">Reintentar</string>
+    <string name="update_open_download_page">Abrir la página de descarga</string>
+    <string name="update_later">Más tarde</string>
+
+    <string name="update_status_installed">Instalada: BLYD %1$s</string>
+    <string name="update_status_checking">Buscando actualizaciones…</string>
+    <string name="update_status_up_to_date">BLYD %1$s es la versión más reciente.</string>
+    <string name="update_status_available">BLYD %1$s está disponible.</string>
+    <string name="update_status_available_page">BLYD %1$s está disponible en la página de descarga.</string>
+    <string name="update_status_downloading">Descargando BLYD %1$s…</string>
+    <string name="update_status_downloading_progress">Descargando BLYD %1$s… %2$s</string>
+    <string name="update_status_ready">BLYD %1$s se ha descargado y verificado. Toca Instalar.</string>
+    <string name="update_status_installing">Instalando BLYD %1$s. Confirma en la pantalla que muestra Android.</string>
+
+    <string name="update_failed_detail">%1$s (%2$s)</string>
+    <string name="update_failed_no_internet">El coche no tiene conexión a internet. Conéctalo a internet y vuelve a intentarlo.</string>
+    <string name="update_failed_unreachable">No se pudo contactar con GitHub. Comprueba la conexión a internet del coche y vuelve a intentarlo.</string>
+    <string name="update_failed_rate_limited">GitHub está recibiendo demasiadas solicitudes desde esta red. Espera una hora y vuelve a intentarlo.</string>
+    <string name="update_failed_bad_answer">GitHub dio una respuesta inesperada. Vuelve a intentarlo en unos minutos.</string>
+    <string name="update_failed_download">La descarga no terminó. Comprueba la conexión a internet y vuelve a intentarlo.</string>
+    <string name="update_failed_no_checksum">Esta versión no publica una suma de verificación para su APK, así que no se descargó.</string>
+    <string name="update_failed_checksum">El archivo descargado no coincide con su suma de verificación publicada, así que se eliminó. Vuelve a intentarlo.</string>
+    <string name="update_failed_no_space">No hay suficiente espacio libre en el coche para la actualización.</string>
+    <string name="update_failed_not_apk">El archivo descargado no es una aplicación válida, así que se eliminó.</string>
+    <string name="update_failed_other_app">El archivo descargado no es BLYD, así que se eliminó.</string>
+    <string name="update_failed_not_newer">El archivo descargado no es más reciente que la versión instalada de BLYD.</string>
+    <string name="update_failed_other_signer">El archivo descargado no está firmado por los desarrolladores de BLYD, así que se eliminó.</string>
+    <string name="update_failed_install">Android no instaló la actualización.</string>
+
+    <string name="update_available_title">BLYD %1$s está disponible</string>
+    <string name="update_available_no_notes">Hay una nueva versión de BLYD lista para descargar.</string>
+    <string name="update_test_build_message">Esta es una versión de prueba de BLYD, así que no puede instalar por sí misma las actualizaciones oficiales. Instala BLYD %1$s desde la página de descarga:\n%2$s</string>
+    <string name="update_old_android_message">Esta versión de Android no puede instalar actualizaciones desde BLYD. Instala BLYD %1$s desde la página de descarga:\n%2$s</string>
+    <string name="update_permission_title">Permite que BLYD instale actualizaciones</string>
+    <string name="update_permission_message">Android pide tu permiso antes de que BLYD pueda instalar sus propias actualizaciones.\n\nEn la siguiente pantalla, permite que BLYD instale aplicaciones y luego vuelve aquí.</string>
+    <string name="update_open_settings">Abrir ajustes</string>
+    <string name="update_try_anyway">Intentar de todos modos</string>
+    <string name="update_settings_missing">Este coche no tiene una pantalla para ese ajuste. Android lo preguntará al instalar la actualización.</string>
+    <string name="update_permission_still_missing">BLYD todavía no tiene permiso para instalar aplicaciones.</string>
+    <string name="update_browser_missing">No se abrió ningún navegador. Visita %1$s</string>
+    <string name="update_installed">BLYD se actualizó a %1$s</string>
+</resources>

@@ -73,6 +73,10 @@ object DiagnosticReport {
                 appendLine("--- BYD vehicle interfaces (read-only inventory) ---")
                 com.andrerinas.openheadunit.hud.BydVehicleProbe.report(context).forEach { appendLine(it) }
             }
+            // Displays and the cluster/HUD receivers, to finish the dashboard map and arrows on DiLink 5.0.
+            com.andrerinas.openheadunit.hud.BydDashboardHudReport.lines(context).forEach { appendLine(it) }
+            // What car data this unit gives an ordinary app (speed, gear, charge, night signal).
+            com.andrerinas.openheadunit.vehicle.VehicleDataHub.report(context).forEach { appendLine(it) }
         }
     }
 }

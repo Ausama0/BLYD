@@ -324,6 +324,7 @@ class NativeAaHandshakeManager(
     fun invalidateCredentials() {
         credentials = null
         WirelessStatus.pending(WirelessStatus.Step.NETWORK_READY)
+        WirelessStatus.setNetworkDetail(null)
     }
 
     // isRunning alone isn't enough once closeAaListeners() can close the AA_UUID listener while

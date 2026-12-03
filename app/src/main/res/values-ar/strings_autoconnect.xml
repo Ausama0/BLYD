@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoconnect_title">الاتصال تلقائيًا</string>
+    <string name="autoconnect_body">عند فتح BLYD (مثلًا عند تشغيل السيارة) يتصل بآخر هاتف تلقائيًا، كأنك ضغطت «اتصال بالهاتف».</string>
+    <string name="autoconnect_on">مفعّل: يتصل عند فتح BLYD</string>
+    <string name="autoconnect_off">متوقف: اضغط «اتصال بالهاتف» بنفسك</string>
+    <string name="autoconnect_status">جارٍ الاتصال بهاتفك تلقائيًا…</string>
+</resources>

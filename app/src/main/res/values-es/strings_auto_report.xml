@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_report_switch">Enviar un informe automáticamente cuando falle la conexión inalámbrica</string>
+    <string name="auto_report_hint">Cuando falla la conexión inalámbrica, BLYD espera 25 segundos y sube el informe como un gist secreto con tu sesión de GitHub. Como máximo uno cada 15 minutos y 6 al día. Sin internet no se envía nada.</string>
+    <string name="auto_report_needs_sign_in">Envía un informe a GitHub una vez para iniciar sesión; después podrás activar esta opción.</string>
+    <string name="auto_report_sent_notice">BLYD envió un informe de la conexión inalámbrica a GitHub.</string>
+</resources>

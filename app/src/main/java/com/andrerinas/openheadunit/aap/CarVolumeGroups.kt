@@ -128,7 +128,17 @@ internal object CarVolumeGroups {
 
     private val VERSION = Regex("""DiLink\s*([345])(?:\.\d+)?""", RegexOption.IGNORE_CASE)
 
-    /** The DiLink generation (3, 4 or 5), or 0 when this is not a recognised BYD head unit. */
+    /** DiLink 5.0 ships on Android 12 (API 31/32), 5.1 on Android 13; DiLink 3 and 4 run Android 9 and 10. */
+    private const val DILINK5_MIN_SDK = 31
+
+    /**
+     * The DiLink generation (3, 4 or 5), or 0 when this is not a recognised BYD head unit.
+     *
+     * DiLink 5.0 fingerprints read `BYD-AUTO/DiLink5.0/DiLink5.0:12/SKQ1.230128.001/...` (a Sealion 06
+     * and a Seal DM-i in DiPlay reports #1069 and #271), so the version name in the product or
+     * fingerprint already finds them. The generic `BYD-AUTO/IVI/IVI:<release>/` form names no version; it is DiLink 5 from
+     * Android 12 on (it used to need Android 13, which left an Android 12 unit at 0: no Navi stream).
+     */
     fun detectDiLink(product: String?, fingerprint: String?, display: String?, sdkInt: Int, controllerVersion: String?): Int {
         for (value in listOf(product, fingerprint, display)) {
             val match = value?.let(VERSION::find) ?: continue
@@ -139,7 +149,7 @@ internal object CarVolumeGroups {
             16, 17, 21 -> return 4
             23, 34, 57, 59 -> return 5
         }
-        if (fingerprint?.startsWith("BYD-AUTO/IVI/") == true && sdkInt >= 33) return 5
+        if (fingerprint?.startsWith("BYD-AUTO/IVI/") == true && sdkInt >= DILINK5_MIN_SDK) return 5
         return 0
     }
 

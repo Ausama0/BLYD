@@ -468,6 +468,7 @@ class SoftApCredentialsProvider(
                 SoftApCredentialsAttempt.NO_AP_YET
             } else {
                 AppLog.i("SoftApCredentials: SUCCESS - Providing credentials from ${iface.name}: SSID=$ssid, IP=$ip, BSSID=${bssid.ifEmpty { "<none>" }}")
+                com.andrerinas.openheadunit.utils.WirelessStatus.setNetworkDetail("Car hotspot · ${iface.name}")
                 reportPublished(ssid, bssid, iface.name, bssidSource, staticConflict)
                 com.andrerinas.openheadunit.utils.WirelessStatus.clear(
                     com.andrerinas.openheadunit.utils.WirelessStatus.Problem.CAR_HOTSPOT_OFF

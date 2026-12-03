@@ -69,6 +69,23 @@ class CarVolumeGroupsTest {
         assertEquals(0, CarVolumeGroups.detectDiLink("sdk_phone", "google/sdk", null, 34, null))
     }
 
+    @Test
+    fun `DiLink 5_0 on Android 12 is DiLink 5`() {
+        // Sealion 06 (DiPlay #1069) and Seal DM-i (#271) fingerprints: product DiLink5.0, API 32.
+        val sealion06 = "BYD-AUTO/DiLink5.0/DiLink5.0:12/SKQ1.230128.001/eng.build.20251231.210638:user/release-keys"
+        assertEquals(5, CarVolumeGroups.detectDiLink("DiLink5.0", sealion06, "SKQ1.230128.001", 32, "23.1.22.2510218.1"))
+        assertEquals(5, CarVolumeGroups.detectDiLink(null, sealion06, null, 32, null))
+        assertEquals(5, CarVolumeGroups.detectDiLink("DiLink5.0", null, null, 31, null))
+        // The generic IVI form names no version: DiLink 5 from Android 12 on, as on Android 13.
+        assertEquals(5, CarVolumeGroups.detectDiLink("IVI", "BYD-AUTO/IVI/IVI:12/SKQ1.230128.001/x:user/release-keys", null, 32, null))
+        assertEquals(5, CarVolumeGroups.detectDiLink("IVI", "BYD-AUTO/IVI/IVI:12/x", null, 31, null))
+        // Android 10 and older are DiLink 3/4 platforms and must not be taken for 5 by the IVI rule.
+        assertEquals(0, CarVolumeGroups.detectDiLink("IVI", "BYD-AUTO/IVI/IVI:10/x", null, 29, null))
+        assertEquals(0, CarVolumeGroups.detectDiLink("IVI", "BYD-AUTO/IVI/IVI:11/x", null, 30, null))
+        // A Navi stream for it, then: the slider the setting exists for.
+        assertEquals(15, CarVolumeGroups.defaultNaviStream(CarVolumeGroups.detectDiLink(null, sealion06, null, 32, null)))
+    }
+
     private val voice17 = CarVolumeGroups.Route(AudioAttributes.USAGE_ASSISTANT, AudioAttributes.CONTENT_TYPE_SPEECH, 17)
 
     @Test

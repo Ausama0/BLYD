@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="byd_dilink50_standalone_hud_title">DiLink 5.0: try the DiLink 5.1 HUD route (experimental)</string>
+    <string name="byd_dilink50_standalone_hud_description">Sends the arrow, distance and street to BYD\'s ClusterDebug receiver, the route confirmed on DiLink 5.1, in place of the SOME/IP HUD service and the dashboard broadcast. Not yet confirmed on DiLink 5.0. If the windshield stays empty during a route, turn this off again and save a diagnostic report.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoconnect_title">Connect automatically</string>
+    <string name="autoconnect_body">When BLYD opens (for example when you start the car), it connects to your last phone by itself, as if you pressed Connect phone.</string>
+    <string name="autoconnect_on">On: connects when BLYD opens</string>
+    <string name="autoconnect_off">Off: press Connect phone yourself</string>
+    <string name="autoconnect_status">Connecting to your phone automatically…</string>
+</resources>

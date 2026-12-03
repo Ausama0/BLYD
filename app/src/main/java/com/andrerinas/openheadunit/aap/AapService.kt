@@ -1116,6 +1116,8 @@ class AapService : Service(), UsbReceiver.Listener {
                     val keyEvent = mediaButtonEvent?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java) }
 
                     if (keyEvent != null) {
+                        // Logged with its scan code, so a report shows what the car's wheel keys send.
+                        KeyCode.noteKeyEvent(keyEvent, "media session")
                         val actionStr = if (keyEvent.action == android.view.KeyEvent.ACTION_DOWN) "DOWN" else "UP"
                         AppLog.d("MediaButtonEvent: Received key ${keyEvent.keyCode} ($actionStr)")
 

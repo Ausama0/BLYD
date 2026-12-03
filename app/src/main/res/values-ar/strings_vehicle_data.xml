@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_data_title">بيانات السيارة لـ Android Auto</string>
+    <string name="vehicle_data_summary">يُبلغ Android Auto بسرعة السيارة ووضع ناقل الحركة، ليعرف متى تكون السيارة متوقفة. أثناء سير السيارة يقيّد Android Auto الكتابة والفيديو، كما في السيارات المزوّدة به من المصنع. يُطبَّق عند الاتصال التالي.</string>
+    <string name="vehicle_data_found">وُجد في هذه السيارة: %1$s</string>
+    <string name="vehicle_data_not_found">لا تسمح هذه السيارة لـ BLYD بقراءة سرعتها أو وضع ناقل الحركة، لذلك لا يتغيّر شيء في Android Auto.</string>
+    <string name="vehicle_data_not_checked">لم يُفحص بعد. صِل هاتفًا مرة واحدة.</string>
+    <string name="vehicle_data_item_speed">السرعة</string>
+    <string name="vehicle_data_item_gear">ناقل الحركة</string>
+    <string name="vehicle_data_item_battery">مستوى البطارية</string>
+    <string name="vehicle_data_list_separator">"، "</string>
+    <string name="vehicle_data_battery_note">يظهر مستوى البطارية في تقرير التشخيص فقط: لا مكان له في هذا الإصدار من Android Auto.</string>
+    <string name="night_mode_car_signal_byd_hint">في سيارات BYD يتبع هذا الخيار وضع النهار والليل الخاص بالسيارة.</string>
+</resources>

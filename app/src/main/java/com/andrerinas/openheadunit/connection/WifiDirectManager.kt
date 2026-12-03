@@ -802,6 +802,15 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             val band = if (frequency > 4000) "5GHz" else if (frequency > 0) "2.4GHz" else "unknown"
             val channelLabel = if (P2pChannelPolicy.is24GHz(frequency)) ", ${P2pChannelPolicy.describe(frequency)}" else ""
             AppLog.i("WifiDirectManager: onGroupInfoAvailable: SSID: $ssid, BSSID: $bssid, GO: $isOwner, IFACE: ${iface ?: "null"}, Freq: $frequency MHz ($band$channelLabel)")
+            if (isOwner) {
+                com.andrerinas.openheadunit.utils.WirelessStatus.setNetworkDetail(
+                    "Wi-Fi Direct · " + when {
+                        frequency > 4000 -> "5 GHz ($frequency MHz)"
+                        frequency > 0 -> "2.4 GHz ($frequency MHz)"
+                        else -> "band unknown"
+                    }
+                )
+            }
 
             // Runs before the channel report below, which is the order the Native AA branch used to
             // impose from inside itself: a group that is about to be torn down and remade on 5GHz

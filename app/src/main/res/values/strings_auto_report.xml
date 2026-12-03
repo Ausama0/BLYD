@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Diagnostics screen: send a report on its own when wireless fails -->
+    <string name="auto_report_switch">Send a report automatically when wireless fails</string>
+    <string name="auto_report_hint">When wireless fails, BLYD waits 25 seconds, then uploads the report as a secret gist with your GitHub sign-in. At most one every 15 minutes and 6 a day. Nothing is sent without internet.</string>
+    <string name="auto_report_needs_sign_in">Send a report to GitHub once to sign in; then this can be turned on.</string>
+    <!-- Shown for a few seconds after an automatic report was uploaded -->
+    <string name="auto_report_sent_notice">BLYD sent a wireless report to GitHub.</string>
+</resources>

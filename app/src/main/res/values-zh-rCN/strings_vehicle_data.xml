@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vehicle_data_title">向 Android Auto 提供车辆数据</string>
+    <string name="vehicle_data_summary">将车速和挡位告诉 Android Auto，使其知道车辆何时处于驻车状态。车辆行驶时，Android Auto 会限制打字和视频，与原厂内置 Android Auto 的汽车相同。下次连接时生效。</string>
+    <string name="vehicle_data_found">在此车上找到：%1$s</string>
+    <string name="vehicle_data_not_found">此车不允许 BLYD 读取车速或挡位，因此 Android Auto 不会改变。</string>
+    <string name="vehicle_data_not_checked">尚未检查。请先连接一次手机。</string>
+    <string name="vehicle_data_item_speed">车速</string>
+    <string name="vehicle_data_item_gear">挡位</string>
+    <string name="vehicle_data_item_battery">电量</string>
+    <string name="vehicle_data_list_separator">"、"</string>
+    <string name="vehicle_data_battery_note">电量仅显示在诊断报告中：此版本的 Android Auto 没有对应的位置。</string>
+    <string name="night_mode_car_signal_byd_hint">在比亚迪汽车上，此选项跟随车辆自身的日间/夜间主题。</string>
+</resources>

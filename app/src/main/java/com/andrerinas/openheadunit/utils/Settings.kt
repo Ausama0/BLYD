@@ -703,6 +703,33 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("car-voice-stream", -1)
         set(value) { prefs.edit().putInt("car-voice-stream", value).apply() }
 
+    /**
+     * The car's speed and gear for Android Auto (driving status, speed, gear and parking brake
+     * sensors). See vehicle/VehicleDataHub. Until the user sets the switch it is on exactly when a
+     * check of this car found speed or gear readable; either way, a session uses only a source that
+     * answered in that session. Applies at the next connection.
+     */
+    var vehicleDataSensors: Boolean
+        get() = vehicleDataSensorsChoice
+            ?: com.andrerinas.openheadunit.vehicle.VehicleProbeSummary.parse(vehicleDataLastProbe).drivingData
+        set(value) { vehicleDataSensorsChoice = value }
+
+    /** The user's own choice for [vehicleDataSensors], or null while it follows the check. Off also stops the check. */
+    var vehicleDataSensorsChoice: Boolean?
+        get() = if (prefs.contains("vehicle-data-sensors")) prefs.getBoolean("vehicle-data-sensors", true) else null
+        set(value) {
+            if (value == null) prefs.edit().remove("vehicle-data-sensors").apply()
+            else prefs.edit().putBoolean("vehicle-data-sensors", value).apply()
+        }
+
+    /**
+     * What the last check of this car's data found, for the settings screen: "" never checked,
+     * "none:" nothing readable, else e.g. "ts:speed,gear,battery". See vehicle/VehicleProbeSummary.
+     */
+    var vehicleDataLastProbe: String
+        get() = prefs.getString("vehicle-data-last-probe", "") ?: ""
+        set(value) { prefs.edit().putString("vehicle-data-last-probe", value).apply() }
+
     var micInputSource: Int
         get() = prefs.getInt("mic-input-source", 0) // Default: DEFAULT
         set(value) { prefs.edit().putInt("mic-input-source", value).apply() }

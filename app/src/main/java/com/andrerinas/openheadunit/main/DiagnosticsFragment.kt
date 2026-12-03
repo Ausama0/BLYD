@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.CompoundButton
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
@@ -14,12 +16,14 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.DiagnosticExportStore
 import com.andrerinas.openheadunit.utils.DiagnosticReport
+import com.andrerinas.openheadunit.utils.report.AutoReportPrefs
 import com.andrerinas.openheadunit.utils.report.GitHubReportAuthStore
 import com.andrerinas.openheadunit.utils.report.ReportQrDialog
 import com.andrerinas.openheadunit.utils.report.ReportUploadDialog
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +36,10 @@ class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
     private val destination = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) export(uri)
     }
+    private val autoReportChanged = CompoundButton.OnCheckedChangeListener { button, checked ->
+        AutoReportPrefs(button.context).enabled = checked
+        AppLog.i("AutoReport: automatic reports turned %s", if (checked) "on" else "off")
+    }
     override fun onViewCreated(view: View, state: Bundle?) {
         view.findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { findNavController().popBackStack() }
         view.findViewById<View>(R.id.save_diagnostic_report).setOnClickListener {
@@ -43,6 +51,10 @@ class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
         }
         view.findViewById<View>(R.id.show_report_qr).setOnClickListener { ReportQrDialog.show(this) }
         view.findViewById<View>(R.id.forget_github_sign_in).setOnClickListener { confirmForgetGitHubSignIn() }
+        val autoReport = view.findViewById<MaterialSwitch>(R.id.auto_report_switch)
+        autoReport.setOnCheckedChangeListener(autoReportChanged)
+        // The whole row is the touch target, as a switch alone is small to hit in a moving car.
+        view.findViewById<View>(R.id.auto_report_row).setOnClickListener { if (autoReport.isEnabled) autoReport.toggle() }
     }
 
     override fun onResume() {
@@ -56,6 +68,24 @@ class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
         val context = context ?: return
         val signedIn = GitHubReportAuthStore(context).isSignedIn
         view?.findViewById<View>(R.id.forget_github_sign_in)?.visibility = if (signedIn) View.VISIBLE else View.GONE
+        refreshAutoReport(signedIn)
+    }
+
+    /**
+     * Automatic reports use the stored sign-in and never sign in themselves, so the switch works
+     * only while one is stored. Without one it shows off; the saved choice is kept for later.
+     */
+    private fun refreshAutoReport(signedIn: Boolean) {
+        val root = view ?: return
+        val toggle = root.findViewById<MaterialSwitch>(R.id.auto_report_switch) ?: return
+        toggle.setOnCheckedChangeListener(null)
+        toggle.isChecked = signedIn && AutoReportPrefs(root.context).enabled
+        toggle.isEnabled = signedIn
+        toggle.setOnCheckedChangeListener(autoReportChanged)
+        root.findViewById<View>(R.id.auto_report_row)?.isEnabled = signedIn
+        root.findViewById<View>(R.id.auto_report_label)?.alpha = if (signedIn) 1f else 0.5f
+        root.findViewById<TextView>(R.id.auto_report_hint)
+            ?.setText(if (signedIn) R.string.auto_report_hint else R.string.auto_report_needs_sign_in)
     }
 
     private fun confirmForgetGitHubSignIn() {
