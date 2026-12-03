@@ -2,6 +2,8 @@
 
 **Android Auto on your BYD's screen, over USB or wirelessly.**
 
+**Download on the car: [ausama0.github.io/BLYD](https://ausama0.github.io/BLYD/)** — open it in the car's browser and tap the big button.
+
 BLYD is an app you install **on the car's head unit** (BYD DiLink). Your phone then connects
 with its own built-in Android Auto — no phone app, dongle or root needed.
 
@@ -46,8 +48,8 @@ English and Arabic are complete; the new texts are also in Spanish, Russian and 
 
 ## Install
 
-1. Download the APK from [Releases](https://github.com/Ausama0/BLYD/releases) (when available), or
-   build it (below).
+1. On the car, open **[ausama0.github.io/BLYD](https://ausama0.github.io/BLYD/)** and tap **Download BLYD**
+   (older versions are under [Releases](https://github.com/Ausama0/BLYD/releases)), or build it (below).
 2. Park the car and install the APK on the head unit, using the method your firmware allows
    (USB drive, file manager, or ADB).
 3. Open BLYD and allow every permission it asks for — **Nearby devices** and **Location** are
