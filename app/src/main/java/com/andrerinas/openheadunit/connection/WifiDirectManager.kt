@@ -26,6 +26,7 @@ import com.andrerinas.openheadunit.aap.P2pOperatingChannelPolicy
 import com.andrerinas.openheadunit.aap.P2pChannelPolicy
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.InstalledPhoneLinkApps
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.WirelessStatus
 import java.net.InetSocketAddress
@@ -53,6 +54,20 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         private const val NATIVE_GROUP_MODE_24GHZ_FORCED = "2.4GHz forced (debug)"
         private const val NATIVE_GROUP_MODE_STANDARD_FALLBACK = "standard fallback"
         private const val NATIVE_GROUP_MODE_STANDARD_LEGACY = "standard (no 5GHz API)"
+        private const val NATIVE_GROUP_MODE_ANY_BAND = "band left to the unit"
+
+        /**
+         * The station channel (0 for not joined) on which this unit refused the 5 GHz request, or
+         * null when it has not. Process-wide like [bandRequestRejected], but it stands only while
+         * the unit's own Wi-Fi stays on that channel; see [NativeBandFailurePolicy].
+         */
+        @Volatile private var bandRefusedAtStationMhz: Int? = null
+
+        /**
+         * Set when this unit would not make a group from our own name and key with the band left
+         * open ([createAnyBandGroup]). Process-wide: the system-named request is used from then on.
+         */
+        @Volatile private var anyBandConfigUnusable: String? = null
         // Native AA join recovery: if no phone joins the quiet-host group within this window,
         // tear it down and recreate a fresh one (bounded), dropping the forced 5GHz band after
         // a couple of tries. 60s not 30s — a live BT reconnect was observed taking ~35s even
@@ -141,6 +156,22 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     /** Bumped on each createGroup call; identifies the group a 5 GHz band retry was started for. */
     private var createAttemptSerial = 0
     private var bandRetryForAttempt = -1
+
+    /** Which request the create in flight was, for [onGroupNeverFormed]. */
+    private enum class CreateKind { BAND_REQUEST, ANY_BAND_CONFIG, SYSTEM_NAMED }
+
+    /** elapsedRealtime() of each takeover of an unused group; see [P2pIdleGroupTakeover]. */
+    private val idleTakeovers = ArrayDeque<Long>()
+
+    /** elapsedRealtime() of the last Connect press in BLYD, 0 for none; see [noteUserAskedToConnect]. */
+    @Volatile private var userAskedAt = 0L
+
+    /**
+     * The request with our own name that the unit last accepted, until its group is up or replaced;
+     * null otherwise. See the group-info handler: a group under another name while this is set is
+     * the unit naming the group itself.
+     */
+    private var acceptedOwnNameCreate: CreateKind? = null
 
     /** Bumped to disarm a pending formation timeout; see [armFormationTimeout]. */
     private var formationCheck = 0
@@ -591,10 +622,41 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         if (group != null && group.isGroupOwner) {
             sessionOwnership.observeCreatedGroup(true, group.networkName)
             if (!sessionOwnership.owns(true, group.networkName)) {
-                foreignGroupDetected()
+                // The unit accepted a request with our own name and then brought a group up under
+                // another one: it names its groups itself. Read as another app's, that group would
+                // stop the route on every start. It is the group our request made, so it is removed
+                // as ours and the system-named request, which expects any name, is used instead.
+                val acceptedKind = acceptedOwnNameCreate
+                if (acceptedKind != null && createPending() && !ownRemovalPending() && isNativeAaMode() &&
+                    !group.networkName.isNullOrBlank() && group.clientList.isNullOrEmpty()) {
+                    acceptedOwnNameCreate = null
+                    if (acceptedKind == CreateKind.BAND_REQUEST) {
+                        bandRequestNeverFormed = "accepted and the group came up under another name"
+                    } else {
+                        anyBandConfigUnusable = "accepted a group with our own name and brought it up under another name"
+                    }
+                    AppLog.w("WifiDirectManager: This unit accepted a group request with our own name and the group came up under another name. It names its groups itself, so the system-named request is used from now on in this run.")
+                    sessionOwnership.adopt(group.networkName)
+                    recreateNativeGroup(forceStandard = true)
+                    return
+                }
+                // With nothing of ours being made or removed, an unused group is taken over the way
+                // a start does it. While a create of ours is in flight it is left to the old path:
+                // a second creation chain alongside the first is worse than waiting.
+                if (!ownRemovalPending() && !createPending() && takeOverIfIdle(group)) {
+                    recreateNativeGroup(forceStandard = false)
+                } else {
+                    foreignGroupDetected(group)
+                }
                 return
             }
             if (ownRemovalPending() || !sessionOwnership.isCurrent(group.networkName)) {
+                if (!ownRemovalPending() && !createPending() && isNativeAaMode() &&
+                    sessionOwnership.wasTakenOver(group.networkName)) {
+                    // Taken over to be removed and still here: never ours to hand to a phone.
+                    foreignGroupDetected(group)
+                    return
+                }
                 if (!ownRemovalPending() && !createPending() && isNativeAaMode()) {
                     // Nothing of ours is being removed or created, so this leftover is the only
                     // group there is. Ignoring it would leave a phone with nothing, for good.
@@ -803,11 +865,14 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             val channelLabel = if (P2pChannelPolicy.is24GHz(frequency)) ", ${P2pChannelPolicy.describe(frequency)}" else ""
             AppLog.i("WifiDirectManager: onGroupInfoAvailable: SSID: $ssid, BSSID: $bssid, GO: $isOwner, IFACE: ${iface ?: "null"}, Freq: $frequency MHz ($band$channelLabel)")
             if (isOwner) {
+                // Service discovery caps the picture on a group that is not on 5 GHz.
+                WifiDirectLink.groupMhz = frequency
+                // The same words the app hotspot uses for a link that gets the smaller picture.
                 com.andrerinas.openheadunit.utils.WirelessStatus.setNetworkDetail(
                     "Wi-Fi Direct · " + when {
                         frequency > 4000 -> "5 GHz ($frequency MHz)"
-                        frequency > 0 -> "2.4 GHz ($frequency MHz)"
-                        else -> "band unknown"
+                        frequency > 0 -> "2.4 GHz ($frequency MHz) · picture limited for this link"
+                        else -> "band unknown · picture limited for this link"
                     }
                 )
             }
@@ -1400,6 +1465,26 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     }
 
     /**
+     * Connect was pressed in BLYD, by hand or by "Connect automatically": the user wants Android Auto
+     * now. If another app's group had stopped this route it is looked at again at once, without the
+     * [FOREIGN_RETRY_INTERVAL_MS] spacing, and for [P2pIdleGroupTakeover.USER_ASK_WINDOW_MS] an
+     * unused group may be removed even where a CarPlay app is installed.
+     */
+    fun noteUserAskedToConnect() {
+        // Set at once, not posted: a start already under way reads it from its callbacks.
+        userAskedAt = SystemClock.elapsedRealtime()
+        handler.post {
+            if (stoppedByForeign && !sessionOwnership.requested && isNativeAaMode()) {
+                AppLog.i("WifiDirectManager: Connect was pressed while another app's group held Wi-Fi Direct; looking again now.")
+                startNativeAaQuietHost()
+            }
+        }
+    }
+
+    private fun userJustAsked(now: Long): Boolean =
+        userAskedAt != 0L && now - userAskedAt < P2pIdleGroupTakeover.USER_ASK_WINDOW_MS
+
+    /**
      * After another app's group stopped the session, a phone asking for details is the moment to look
      * again - nothing else ever did, so one CarPlay session ended Wi-Fi Direct until the next re-init.
      * At most once per [FOREIGN_RETRY_INTERVAL_MS]. The start only queries the radio and removes
@@ -1533,6 +1618,18 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
                 return
             }
+            // A refusal stands while the unit's own Wi-Fi stays on the channel it happened on. A
+            // new channel, or leaving that network, is a reason to ask again.
+            val stationMhz = stationMhzNow()
+            val refusedAt = bandRefusedAtStationMhz
+            if (NativeBandFailurePolicy.stillRefused(refusedAt, stationMhz)) {
+                AppLog.i("WifiDirectManager: Skipping the $bandLabel request: this unit refused it earlier in this run with its own Wi-Fi ${describeStation(stationMhz)}, and that has not changed. Letting the unit choose the band.")
+                createAnyBandGroup(mgr, ch, 0)
+                return
+            } else if (refusedAt != null) {
+                bandRefusedAtStationMhz = null
+                AppLog.i("WifiDirectManager: This unit's own Wi-Fi is now ${describeStation(stationMhz)} (it was ${describeStation(refusedAt)} when the $bandLabel request was refused); asking for $bandLabel again.")
+            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1592,6 +1689,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 sessionOwnership.expect(networkName)
                 ownershipPrefs.edit().putString("network_name", networkName).apply()
                 beginCreateAttempt()
+                val askedAt = SystemClock.elapsedRealtime()
                 mgr.createGroup(ch, config, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
                         if (!sessionOwnership.created(gen)) return
@@ -1599,7 +1697,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         nativeGroupCreationMode =
                             if (force24) NATIVE_GROUP_MODE_24GHZ_FORCED else NATIVE_GROUP_MODE_5GHZ_REQUESTED
                         isGroupOwner = true
-                        armFormationTimeout(bandRequest = !force24)
+                        armFormationTimeout(if (force24) CreateKind.SYSTEM_NAMED else CreateKind.BAND_REQUEST)
                         postSessionDelayed({
                             mgr.requestConnectionInfo(ch, this@WifiDirectManager)
                             mgr.requestGroupInfo(ch, this@WifiDirectManager)
@@ -1608,15 +1706,23 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                     override fun onFailure(reason: Int) {
                         if (supersededByStop(gen, "native create result")) return
                         val reasonStr = getP2pErrorString(reason)
-                        if (retryCount < MAX_NATIVE_5GHZ_CREATE_RETRIES) {
-                            AppLog.w("WifiDirectManager: $bandLabel createGroup failed ($reasonStr), removing group and retrying $bandLabel in 2s (retry ${retryCount + 1}/$MAX_NATIVE_5GHZ_CREATE_RETRIES)...")
+                        val tookMs = SystemClock.elapsedRealtime() - askedAt
+                        // BUSY is worth waiting out. Anything else is the unit refusing the request
+                        // itself, which it does the same way every time: one more try, not four.
+                        val retryIn = NativeBandFailurePolicy.retryDelayMs(reason, retryCount, MAX_NATIVE_5GHZ_CREATE_RETRIES)
+                        if (retryIn != null) {
+                            AppLog.w("WifiDirectManager: $bandLabel createGroup failed after ${tookMs}ms ($reasonStr), removing group and retrying $bandLabel in ${retryIn / 1000}s (retry ${retryCount + 1})...")
                             removeOwnedGroup(mgr, ch, object : WifiP2pManager.ActionListener {
-                                override fun onSuccess() { postSessionDelayed({ createQuietGroup(retryCount + 1) }, 2000L) }
-                                override fun onFailure(r: Int) { postSessionDelayed({ createQuietGroup(retryCount + 1) }, 2000L) }
+                                override fun onSuccess() { postSessionDelayed({ createQuietGroup(retryCount + 1) }, retryIn) }
+                                override fun onFailure(r: Int) { postSessionDelayed({ createQuietGroup(retryCount + 1) }, retryIn) }
                             })
                         } else {
-                            AppLog.w("WifiDirectManager: $bandLabel createGroup retries exhausted ($reasonStr). Falling back to standard createGroup.")
-                            standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
+                            val stationMhz = stationMhzNow()
+                            if (!force24 && NativeBandFailurePolicy.remembers(reason)) bandRefusedAtStationMhz = stationMhz
+                            AppLog.w("WifiDirectManager: This unit will not make a $bandLabel group now ($reasonStr after ${tookMs}ms, ${retryCount + 1} tries) with its own Wi-Fi ${describeStation(stationMhz)}. " +
+                                (if (stationMhz in 1..4000) "A radio that can hold one channel at a time has to put the group on the channel its own Wi-Fi uses. " else "") +
+                                "Letting the unit choose the band; $bandLabel is asked for again when its own Wi-Fi changes channel.")
+                            createAnyBandGroup(mgr, ch, 0)
                         }
                     }
                 })
@@ -1673,6 +1779,132 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             }
             standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_LEGACY)
         }
+    }
+
+    /** The channel this unit's own Wi-Fi is joined on, or 0 when it is not joined to a network. */
+    private fun stationMhzNow(): Int = try {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        @Suppress("DEPRECATION")
+        val info = wifi.connectionInfo
+        if (info != null && info.supplicantState == android.net.wifi.SupplicantState.COMPLETED) info.frequency.coerceAtLeast(0) else 0
+    } catch (e: Exception) {
+        0
+    }
+
+    private fun describeStation(mhz: Int): String = when {
+        mhz <= 0 -> "not joined to a network"
+        mhz <= 4000 -> "on $mhz MHz (2.4 GHz)"
+        else -> "on $mhz MHz (5 GHz)"
+    }
+
+    private fun describeGroupBand(group: android.net.wifi.p2p.WifiP2pGroup): String {
+        val mhz = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiDirectCompat.getGroupFrequency(group) else 0
+        return when {
+            mhz <= 0 -> "band unknown"
+            mhz <= 4000 -> "$mhz MHz, 2.4 GHz"
+            else -> "$mhz MHz, 5 GHz"
+        }
+    }
+
+    /**
+     * The fallback when the unit refuses the band request: our own name and key again, with the band
+     * left to the unit, which then shares the channel its own Wi-Fi is on.
+     *
+     * The system-named request ([standardCreateGroup]) did this job before BLYD 1.0.6. Its group
+     * carries a name this app cannot choose, and one it leaves behind is told from another app's
+     * only by a name saved in this app's own data. It stays as the last resort, for a unit that will
+     * not take a name and key at all: then this costs one refused request, a few milliseconds.
+     */
+    @SuppressLint("MissingPermission")
+    private fun createAnyBandGroup(mgr: WifiP2pManager, ch: WifiP2pManager.Channel, retryCount: Int) {
+        val gen = generation
+        if (supersededByStop(gen, "any-band create")) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
+            return
+        }
+        anyBandConfigUnusable?.let { why ->
+            AppLog.i("WifiDirectManager: Using the system-named group request: earlier in this run this unit $why.")
+            standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
+            return
+        }
+        try {
+            val networkName = stableNetworkName()
+            val config = WifiP2pConfig.Builder()
+                .setNetworkName(networkName)
+                .setPassphrase(stableNetworkKey())
+                .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_AUTO)
+                .build()
+            // Nobody chose a band, so the group cannot come up on the wrong one.
+            nativeRequestedBand = NativeGroupBandPolicy.Band.UNSPECIFIED
+            sessionOwnership.expect(networkName)
+            ownershipPrefs.edit().putString("network_name", networkName).apply()
+            beginCreateAttempt()
+            val askedAt = SystemClock.elapsedRealtime()
+            AppLog.i("WifiDirectManager: Requesting the Native AA P2P group with our own name and the band left to this unit.")
+            mgr.createGroup(ch, config, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() {
+                    if (!sessionOwnership.created(gen)) return
+                    AppLog.i("WifiDirectManager: Any-band createGroup SUCCESS!")
+                    nativeGroupCreationMode = NATIVE_GROUP_MODE_ANY_BAND
+                    isGroupOwner = true
+                    armFormationTimeout(CreateKind.ANY_BAND_CONFIG)
+                    postSessionDelayed({
+                        mgr.requestConnectionInfo(ch, this@WifiDirectManager)
+                        mgr.requestGroupInfo(ch, this@WifiDirectManager)
+                    }, 1000L)
+                }
+                override fun onFailure(reason: Int) {
+                    if (supersededByStop(gen, "any-band create result")) return
+                    val reasonStr = getP2pErrorString(reason)
+                    val tookMs = SystemClock.elapsedRealtime() - askedAt
+                    if (reason == NativeBandFailurePolicy.REASON_BUSY && retryCount < MAX_NATIVE_STANDARD_CREATE_RETRIES) {
+                        AppLog.w("WifiDirectManager: any-band createGroup failed ($reasonStr), removing group and retrying in 2s...")
+                        removeOwnedGroup(mgr, ch, object : WifiP2pManager.ActionListener {
+                            override fun onSuccess() { postSessionDelayed({ createAnyBandGroup(mgr, ch, retryCount + 1) }, 2000L) }
+                            override fun onFailure(r: Int) { postSessionDelayed({ createAnyBandGroup(mgr, ch, retryCount + 1) }, 2000L) }
+                        })
+                    } else {
+                        if (reason != NativeBandFailurePolicy.REASON_BUSY) {
+                            anyBandConfigUnusable = "refused a group with our own name on any band ($reasonStr)"
+                        }
+                        AppLog.w("WifiDirectManager: This unit refused a group with our own name on any band ($reasonStr after ${tookMs}ms). Using the system-named group request.")
+                        standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
+                    }
+                }
+            })
+        } catch (t: Throwable) {
+            anyBandConfigUnusable = "could not build a group request with our own name (${t.javaClass.simpleName})"
+            AppLog.w("WifiDirectManager: The any-band group request could not be made (${t.javaClass.simpleName}: ${t.message}). Using the system-named group request.")
+            standardCreateGroup(mgr, ch, 0, NATIVE_GROUP_MODE_STANDARD_FALLBACK)
+        }
+    }
+
+    /**
+     * Takes over [group] when it is one nobody is using ([P2pIdleGroupTakeover]). From here on it
+     * counts as a group of ours that is on its way out, so the caller's normal removal takes it down
+     * and waits for it to go. False when the group is left alone.
+     */
+    private fun takeOverIfIdle(group: android.net.wifi.p2p.WifiP2pGroup): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        while (idleTakeovers.isNotEmpty() && now - idleTakeovers.first() > P2pIdleGroupTakeover.WINDOW_MS) {
+            idleTakeovers.removeFirst()
+        }
+        val clients = group.clientList?.size ?: 0
+        if (!P2pIdleGroupTakeover.allowed(
+                routeWanted = sessionOwnership.requested && isNativeAaMode(),
+                thisUnitOwnsGroup = group.isGroupOwner,
+                clients = clients,
+                takeoversInWindow = idleTakeovers.size,
+                carPlayAppInstalled = InstalledPhoneLinkApps.isInstalled(context, InstalledPhoneLinkApps.DIPLAY),
+                userJustAsked = userJustAsked(now),
+            )) return false
+        idleTakeovers.addLast(now)
+        sessionOwnership.adopt(group.networkName)
+        AppLog.w("WifiDirectManager: A Wi-Fi Direct group this run of BLYD did not make is up on this unit with no device connected (${describeGroupBand(group)}). " +
+            "Nobody is using it, so it is removed and BLYD makes its own " +
+            "(takeover ${idleTakeovers.size} of at most ${P2pIdleGroupTakeover.MAX_PER_WINDOW} in ${P2pIdleGroupTakeover.WINDOW_MS / 60_000} min).")
+        return true
     }
 
     private fun generateP2pNetworkName(): String {
@@ -1739,7 +1971,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 // The platform chose the band here, so there is no mismatch to correct.
                 nativeRequestedBand = NativeGroupBandPolicy.Band.UNSPECIFIED
                 isGroupOwner = true
-                armFormationTimeout(bandRequest = false)
+                armFormationTimeout(CreateKind.SYSTEM_NAMED)
                 // The restriction is a whitelist of one frequency and it applies to the whole P2P
                 // interface, not just to group creation - while it stands, the 2.4 GHz social
                 // channels are banned and discovery cannot run. The group keeps the channel it was
@@ -1945,6 +2177,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         isGroupCreatingOrCreated = true
         ownRemovalStartedAt = 0L
         createAttemptSerial++
+        acceptedOwnNameCreate = null
     }
 
     /**
@@ -1957,6 +2190,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         ownGroupUp = false
         isGroupCreatingOrCreated = true
         formationCheck++
+        acceptedOwnNameCreate = null
         nativeJoinWatchdogSsid = null
         lastUnfriendlyChannelSsid = null
         lastCoexistenceSsid = null
@@ -1971,6 +2205,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         }
         ownGroupUp = true
         groupCreatingSince = 0L
+        acceptedOwnNameCreate = null
         if (isClientConnected) ownGroupHadClient = true
         foreignToastShown = false
         WirelessStatus.clear(WirelessStatus.Problem.WIFI_DIRECT_OTHER_APP)
@@ -1990,18 +2225,23 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
      * will not open the requested channel says yes and then does nothing, and nothing else noticed:
      * the create stayed "pending" for good and every later start returned at its guard.
      */
-    private fun armFormationTimeout(bandRequest: Boolean) {
+    private fun armFormationTimeout(kind: CreateKind) {
+        acceptedOwnNameCreate = kind.takeIf { it != CreateKind.SYSTEM_NAMED }
         val check = ++formationCheck
         postSessionDelayed({
-            if (check == formationCheck && !ownGroupUp && isNativeAaMode()) onGroupNeverFormed(bandRequest)
+            if (check == formationCheck && !ownGroupUp && isNativeAaMode()) onGroupNeverFormed(kind)
         }, GROUP_FORMATION_TIMEOUT_MS)
     }
 
-    private fun onGroupNeverFormed(bandRequest: Boolean) {
+    private fun onGroupNeverFormed(kind: CreateKind) {
         val seconds = GROUP_FORMATION_TIMEOUT_MS / 1000
-        if (bandRequest) {
+        if (kind == CreateKind.BAND_REQUEST) {
             bandRequestNeverFormed = "accepted but produced no group within ${seconds}s"
             AppLog.w("WifiDirectManager: The 5GHz group request was accepted but no group appeared within ${seconds}s; this unit's driver likely will not open that channel. Using the standard group request from now on in this run.")
+            recreateNativeGroup(forceStandard = true)
+        } else if (kind == CreateKind.ANY_BAND_CONFIG) {
+            anyBandConfigUnusable = "accepted a group with our own name on any band and never formed it"
+            AppLog.w("WifiDirectManager: The any-band group request was accepted but no group appeared within ${seconds}s. Using the system-named group request from now on in this run.")
             recreateNativeGroup(forceStandard = true)
         } else if (!standardFormationRetried) {
             standardFormationRetried = true
@@ -2155,7 +2395,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         handler.postDelayed({ if (sessionOwnership.current(gen)) action.run() }, delayMillis)
     }
 
-    private fun foreignGroupDetected() {
+    private fun foreignGroupDetected(group: android.net.wifi.p2p.WifiP2pGroup? = null) {
         if (!sessionOwnership.requested) {
             // Only stop()'s own final removal gets here. The session is already over, so there is
             // nothing to cancel and nobody to tell.
@@ -2178,10 +2418,32 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         handler.removeCallbacks(discoveryRunnable)
         cancelNativeJoinWatchdog()
         WirelessStatus.report(WirelessStatus.Problem.WIFI_DIRECT_OTHER_APP)
-        AppLog.w("WifiDirectManager: Another app owns Wi-Fi Direct; leaving its connection untouched. Exit that app before starting DiAuto. A phone asking for details looks again, at most every ${FOREIGN_RETRY_INTERVAL_MS / 1000}s.")
+        // What the group looks like, so a report says why it was left alone. An unused one is taken
+        // over before this is reached ([takeOverIfIdle]); what gets here is in use or keeps coming back.
+        val clients = group?.clientList?.size ?: 0
+        val what = when {
+            group == null -> ""
+            !group.isGroupOwner -> "This unit is joined to another device's group (${describeGroupBand(group)}). "
+            clients > 0 -> "Its group has $clients device(s) connected (${describeGroupBand(group)}), so it is in use. "
+            idleTakeovers.size >= P2pIdleGroupTakeover.MAX_PER_WINDOW ->
+                "Its group has no device connected (${describeGroupBand(group)}) and came back each time BLYD removed it, so the app that owns it is running. "
+            InstalledPhoneLinkApps.isInstalled(context, InstalledPhoneLinkApps.DIPLAY) ->
+                "Its group has no device connected (${describeGroupBand(group)}), but DiPlay (CarPlay) is installed and may be waiting for an iPhone on it, so it is removed only when Connect is pressed in BLYD. "
+            else -> "Its group has no device connected (${describeGroupBand(group)}). "
+        }
+        // DiAuto, which BLYD comes from, makes a Wi-Fi Direct group when it starts in its wireless
+        // mode, so on a car that still has it installed it is the first suspect (1.0.5 report).
+        val diAutoInstalled = InstalledPhoneLinkApps.isInstalled(context, InstalledPhoneLinkApps.DIAUTO)
+        AppLog.w("WifiDirectManager: Another app owns Wi-Fi Direct; leaving its connection untouched. " + what +
+            (if (diAutoInstalled) "DiAuto is installed on this unit and is the likely owner: close it or turn off its wireless mode. "
+                else "Close the other phone-link app. ") +
+            "Turning the car's Wi-Fi off and on also frees it. A phone asking for details looks again, at most every ${FOREIGN_RETRY_INTERVAL_MS / 1000}s.")
         if (!foreignToastShown) {
             foreignToastShown = true
-            showToast("Wi-Fi Direct is in use by another app. Disconnect it before connecting BLYD.")
+            showToast(
+                if (diAutoInstalled) "Wi-Fi Direct is in use, probably by DiAuto. Close DiAuto, or turn the car's Wi-Fi off and on, then connect BLYD."
+                else "Wi-Fi Direct is in use by another app. Close it, or turn the car's Wi-Fi off and on, then connect BLYD."
+            )
         }
     }
 
@@ -2213,6 +2475,8 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             }
             // A legacy group whose create succeeded but whose name no callback has read yet.
             if (group.isGroupOwner) sessionOwnership.observeCreatedGroup(true, group.networkName)
+            // Not ours, but nobody is on it: it becomes ours to remove.
+            if (!sessionOwnership.owns(group.isGroupOwner, group.networkName)) takeOverIfIdle(group)
             if (sessionOwnership.owns(group.isGroupOwner, group.networkName)) {
                 mgr.removeGroup(ch, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
@@ -2227,7 +2491,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
             } else {
                 // Do not call a retry continuation: it would immediately contend with the owner.
                 ownRemovalStartedAt = 0L
-                foreignGroupDetected()
+                foreignGroupDetected(group)
             }
         }
     }
@@ -2247,8 +2511,15 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 listener.onSuccess()
             } else if (!sessionOwnership.owns(group.isGroupOwner, group.networkName)) {
                 // Ours went and another app's came up in its place.
-                ownRemovalStartedAt = 0L
-                foreignGroupDetected()
+                if (takeOverIfIdle(group)) {
+                    mgr.removeGroup(ch, null)
+                    handler.postDelayed({
+                        if (gen == generation) awaitOwnGroupGone(mgr, ch, gen, startedAt, failure, listener)
+                    }, REMOVAL_POLL_MS)
+                } else {
+                    ownRemovalStartedAt = 0L
+                    foreignGroupDetected(group)
+                }
             } else if (waited >= REMOVAL_WAIT_CAP_MS) {
                 if (ownRemovalStartedAt == startedAt) ownRemovalStartedAt = 0L
                 AppLog.w("WifiDirectManager: Our previous group is still up ${waited}ms after removeGroup${if (failure != null) " (which failed: ${getP2pErrorString(failure)})" else ""}; carrying on. SSID=${group.networkName}")
@@ -2263,6 +2534,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     }
 
     fun stop() {
+        WifiDirectLink.groupMhz = 0
         AppLog.i("WifiDirectManager: Stopping and cleaning up...")
         sessionOwnership.stop()
         credentialsEpoch++
@@ -2286,6 +2558,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         legacyChannelFallbackUsed = false
         ownRemovalStartedAt = 0L
         formationCheck++
+        acceptedOwnNameCreate = null
         standardFormationRetried = false
         bandRetryForAttempt = -1
         externalRepairCheck++
@@ -2371,4 +2644,64 @@ internal object P2pGroupRepair {
         if (attemptsSoFar < 0 || attemptsSoFar >= MAX_ATTEMPTS) null else FIRST_DELAY_MS shl attemptsSoFar
 
     fun groupWasStable(upForMs: Long, hadClient: Boolean): Boolean = hadClient || upForMs >= STABLE_AFTER_MS
+}
+
+/**
+ * Whether a Wi-Fi Direct group this app did not make may be removed so BLYD can make its own.
+ *
+ * Before 1.0.6 any group BLYD did not recognise stopped the route with "another app owns Wi-Fi
+ * Direct". On a Seal 6 such a group was already up when BLYD was installed and first opened, with
+ * nobody connected to it, and nothing short of switching the car's Wi-Fi off and on got rid of it:
+ * the system keeps a group alive after the app that made it is gone (updated, removed, killed) as
+ * long as any other app holds Wi-Fi Direct open, and the car's own apps always do.
+ *
+ * A group this unit owns with no device on it serves nobody, so removing it breaks nothing in use.
+ * A group with a device on it is in use and is left alone, as before. The count bounds a tug of
+ * war with an app that puts its group straight back. Pure so a test can hold the rule.
+ */
+internal object P2pIdleGroupTakeover {
+    const val MAX_PER_WINDOW = 2
+    const val WINDOW_MS = 10 * 60_000L
+    /** How long a Connect press in BLYD counts as the user asking for Android Auto now. */
+    const val USER_ASK_WINDOW_MS = 60_000L
+
+    /**
+     * [carPlayAppInstalled]: a CarPlay app (DiPlay) keeps a group up with nobody on it while it
+     * waits for an iPhone. Where one is installed, BLYD starting on its own must not take that
+     * group away; a Connect press in BLYD ([userJustAsked]) is the user choosing Android Auto.
+     */
+    fun allowed(
+        routeWanted: Boolean, thisUnitOwnsGroup: Boolean, clients: Int, takeoversInWindow: Int,
+        carPlayAppInstalled: Boolean = false, userJustAsked: Boolean = false,
+    ): Boolean = routeWanted && thisUnitOwnsGroup && clients == 0 && takeoversInWindow < MAX_PER_WINDOW &&
+        (!carPlayAppInstalled || userJustAsked)
+}
+
+/**
+ * What to do when the unit answers a 5 GHz (or forced-band) group request with a failure.
+ *
+ * BUSY means the radio is mid-change and asking again helps. Any other answer is the unit refusing
+ * the request itself: on a Seal 6 whose own Wi-Fi was joined to a 2.4 GHz network, all five 5 GHz
+ * requests were refused within 4 to 216 ms each, and the four 2 s waits between them added 8.3 s
+ * to every connection before the fallback that worked. One more try covers a radio that had only
+ * just come up; after that the request is dropped until the unit's own Wi-Fi changes channel.
+ */
+internal object NativeBandFailurePolicy {
+    const val REASON_BUSY = 2
+    const val BUSY_RETRY_DELAY_MS = 2_000L
+    const val REFUSED_RETRY_DELAY_MS = 1_000L
+    const val MAX_REFUSED_RETRIES = 1
+
+    /** The wait before asking for the band again, or null to stop asking and fall back. */
+    fun retryDelayMs(reason: Int, retriesSoFar: Int, maxBusyRetries: Int): Long? = when {
+        reason == REASON_BUSY -> if (retriesSoFar < maxBusyRetries) BUSY_RETRY_DELAY_MS else null
+        else -> if (retriesSoFar < MAX_REFUSED_RETRIES) REFUSED_RETRY_DELAY_MS else null
+    }
+
+    /** A refusal is remembered for the station channel it happened on; BUSY is never remembered. */
+    fun remembers(reason: Int): Boolean = reason != REASON_BUSY
+
+    /** Whether a remembered refusal still stands: only while the unit's own Wi-Fi has not moved. */
+    fun stillRefused(refusedAtStationMhz: Int?, stationMhzNow: Int): Boolean =
+        refusedAtStationMhz != null && refusedAtStationMhz == stationMhzNow
 }

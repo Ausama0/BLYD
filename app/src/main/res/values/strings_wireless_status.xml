@@ -17,10 +17,10 @@
     <string name="wireless_problem_nearby_permission">Allow \"Nearby devices\" for this app so it can create the Wi-Fi network.</string>
     <string name="wireless_problem_wifi_off">The car\'s Wi-Fi is off. Turn it on. It doesn\'t need to join any network.</string>
     <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct isn\'t available right now. Turn the car\'s hotspot off and its Wi-Fi on.</string>
-    <string name="wireless_problem_wifi_direct_other_app">Another app is using Wi-Fi Direct. Close other phone-link apps (CarPlay, CarLink and similar) and press Connect again.</string>
+    <string name="wireless_problem_wifi_direct_other_app">Another app is using Wi-Fi Direct, often DiAuto. Close DiAuto and other phone-link apps (CarPlay, CarLink and similar), or turn the car\'s Wi-Fi off and on, then press Connect again.</string>
     <string name="wireless_problem_wifi_direct_create_failed">The car couldn\'t create the Wi-Fi Direct network. Turn the car\'s Wi-Fi off and on, then press Connect again.</string>
-    <string name="wireless_problem_car_hotspot_off">The car\'s hotspot is off. Turn it on, or choose Wi-Fi Direct in Connection setup.</string>
-    <string name="wireless_problem_car_hotspot_not_saved">The car hotspot\'s name and password aren\'t saved. Enter them in Connection setup, or choose Wi-Fi Direct.</string>
+    <string name="wireless_problem_car_hotspot_off">The car\'s hotspot is off. Turn it on in the car\'s settings. If this car locks its hotspot, choose App hotspot or Wi-Fi Direct in Connection setup.</string>
+    <string name="wireless_problem_car_hotspot_not_saved">The car hotspot\'s name and password aren\'t saved. Enter them in Connection setup. If this car hides them or locks its hotspot, choose App hotspot or Wi-Fi Direct.</string>
     <string name="wireless_problem_app_hotspot_refused">Android refused to start the app\'s hotspot. Keep this app open on screen and press Connect again.</string>
     <string name="wireless_problem_app_hotspot_blocked">This car blocks hotspots, including the app\'s own. Use Wi-Fi Direct instead.</string>
     <string name="wireless_problem_no_network_for_phone">The phone called in, but there was no Wi-Fi network to give it.</string>

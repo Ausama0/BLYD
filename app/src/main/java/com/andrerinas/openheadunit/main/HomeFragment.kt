@@ -73,6 +73,7 @@ class HomeFragment : Fragment() {
         }
         // Going back to the car does not tear down a connection or disable reconnect.
         view.findViewById<View>(R.id.exit_button).setOnClickListener { requireActivity().moveTaskToBack(true) }
+        bindAutoConnectSwitch(view)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.commManager.connectionState.collect { state ->
@@ -112,16 +113,46 @@ class HomeFragment : Fragment() {
     }
 
     /**
-     * Once per app start, press Connect phone for the last phone, so starting the car (which
-     * launches BLYD) brings Android Auto up by itself. See AutoConnectOnStart.
+     * The home screen's "Connect automatically" switch: the same choice as in Connection setup.
+     * Turning it on while nothing is connected also connects now, as if BLYD had just opened.
      */
-    private fun maybeConnectAutomatically() {
+    private fun bindAutoConnectSwitch(root: View) {
+        val switch = root.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.autoconnect_switch)
+        val state = root.findViewById<TextView>(R.id.autoconnect_state)
+        fun show(on: Boolean) {
+            switch.setOnCheckedChangeListener(null)
+            switch.isChecked = on
+            state.setText(if (on) R.string.autoconnect_on else R.string.autoconnect_off)
+            switch.setOnCheckedChangeListener { _, checked ->
+                AutoConnectOnStart.setEnabled(requireContext(), checked)
+                state.setText(if (checked) R.string.autoconnect_on else R.string.autoconnect_off)
+                AppLog.i("AutoConnect: switched ${if (checked) "on" else "off"} on the home screen")
+                if (checked) maybeConnectAutomatically(now = true)
+            }
+        }
+        show(AutoConnectOnStart.isEnabled(requireContext()))
+        root.findViewById<View>(R.id.autoconnect_row).setOnClickListener { switch.toggle() }
+        // Connection setup can change it too; read it again whenever the home screen comes back.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val on = AutoConnectOnStart.isEnabled(requireContext())
+                if (switch.isChecked != on) show(on)
+            }
+        }
+    }
+
+    /**
+     * Once per app start, press Connect phone for the last phone, so starting the car (which
+     * launches BLYD) brings Android Auto up by itself. See AutoConnectOnStart. [now] is the home
+     * switch being turned on: it connects at once, even if this app start already did.
+     */
+    private fun maybeConnectAutomatically(now: Boolean = false) {
         val ctx = requireContext()
         val settings = app.settings
         val phone = AutoConnectOnStart.lastPhone(ctx, settings.autoStartBluetoothDeviceMacs)
         val go = AutoConnectOnStart.shouldConnect(
             enabled = AutoConnectOnStart.isEnabled(ctx),
-            alreadyDone = AutoConnectOnStart.doneThisProcess,
+            alreadyDone = AutoConnectOnStart.doneThisProcess && !now,
             nativeWireless = settings.wifiConnectionMode == 3,
             wirelessAllowed = WirelessScopePolicy.allowsWireless(settings.connectionModes),
             sessionActive = app.commManager.isConnected,
@@ -133,8 +164,10 @@ class HomeFragment : Fragment() {
         AutoConnectOnStart.markDone()
         viewLifecycleOwner.lifecycleScope.launch {
             // A moment for the service to arm the wireless route after the app came up.
-            delay(3000)
+            if (!now) delay(3000)
             if (app.commManager.isConnected || !isAdded) return@launch
+            // The user got there first: one press is enough.
+            if (!now && AutoConnectOnStart.userPressedConnect) return@launch
             AppLog.i("AutoConnect: pressing Connect phone automatically for the last phone.")
             (activity as? MainActivity)?.beginAutoConnect(
                 "automatic on start", MainActivity.ConnectionUiMode.PILL,
@@ -246,6 +279,7 @@ class HomeFragment : Fragment() {
                 .setItems(devices.map { it.name ?: getString(R.string.da_device) }.toTypedArray()) { _, index ->
                     val device = devices[index]
                     AutoConnectOnStart.rememberPhone(requireContext(), device.address)
+                    AutoConnectOnStart.noteUserPressedConnect()
                     // The button explicitly selects native wireless AA, including on upgrades
                     // from upstream installations that used the phone helper. It is also a choice
                     // of WiFi, so add it to the connection types; otherwise the USB-only gate

@@ -277,7 +277,7 @@ class CommManager(
 
             if (_connection?.connect() ?: false) {
                 settings.saveLastConnection(type = Settings.CONNECTION_TYPE_USB, usbDevice = UsbDeviceCompat.getUniqueName(device))
-                SessionTrace.begin("USB")
+                SessionTrace.begin("USB", wireless = false)
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -334,7 +334,8 @@ class CommManager(
                         settings.wifiConnectionMode == 3 ->
                             "wireless over " + NativeTransport.fromSetting(settings.nativeApTransport).name.lowercase()
                         else -> "wireless"
-                    }
+                    },
+                    wireless = socket !is NearbySocket,
                 )
                 _connectionState.emit(ConnectionState.Connected)
             } else {
@@ -367,7 +368,7 @@ class CommManager(
 
             if (_connection?.connect() ?: false) {
                 settings.saveLastConnection(type = Settings.CONNECTION_TYPE_WIFI, ip = ip)
-                SessionTrace.begin("wireless to port $port")
+                SessionTrace.begin("wireless to port $port", wireless = true)
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())

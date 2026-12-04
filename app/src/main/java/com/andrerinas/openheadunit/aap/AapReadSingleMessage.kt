@@ -33,7 +33,7 @@ internal class AapReadSingleMessage(
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_EOF -> {
                     AppLog.i("AapRead: Connection closed (EOF). Disconnecting.")
-                    SessionTrace.ended("the phone closing the connection")
+                    SessionTrace.ended("the phone closing the connection", byPhone = true)
                     return -1
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_IDLE -> {
@@ -69,6 +69,7 @@ internal class AapReadSingleMessage(
                     AapReadRecoveryPolicy.Outcome.CONTINUE -> Unit
                     AapReadRecoveryPolicy.Outcome.DISCONNECT_EOF -> {
                         AppLog.i("AapRead: Connection closed reading the fragment total.")
+                        SessionTrace.ended("the phone closing the connection mid-message", byPhone = true)
                         return -1
                     }
                     else -> {
@@ -101,6 +102,7 @@ internal class AapReadSingleMessage(
                 AapReadRecoveryPolicy.Outcome.CONTINUE -> Unit
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_EOF -> {
                     AppLog.i("AapRead: Connection closed during body read.")
+                    SessionTrace.ended("the phone closing the connection mid-message", byPhone = true)
                     return -1
                 }
                 else -> {

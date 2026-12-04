@@ -17,10 +17,10 @@
     <string name="wireless_problem_nearby_permission">Предоставьте этому приложению разрешение \"Устройства поблизости\", чтобы оно могло создать сеть Wi-Fi.</string>
     <string name="wireless_problem_wifi_off">Wi-Fi автомобиля выключен. Включите его. Подключаться к какой-либо сети не нужно.</string>
     <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct сейчас недоступен. Выключите точку доступа автомобиля и включите его Wi-Fi.</string>
-    <string name="wireless_problem_wifi_direct_other_app">Wi-Fi Direct использует другое приложение. Закройте другие приложения для связи с телефоном (CarPlay, CarLink и подобные) и снова нажмите «Подключить».</string>
+    <string name="wireless_problem_wifi_direct_other_app">Wi-Fi Direct использует другое приложение, часто DiAuto. Закройте DiAuto и другие приложения для связи с телефоном (CarPlay, CarLink и подобные) или выключите и включите Wi-Fi автомобиля, затем снова нажмите «Подключить».</string>
     <string name="wireless_problem_wifi_direct_create_failed">Автомобилю не удалось создать сеть Wi-Fi Direct. Выключите и снова включите Wi-Fi автомобиля, затем снова нажмите «Подключить».</string>
-    <string name="wireless_problem_car_hotspot_off">Точка доступа автомобиля выключена. Включите её или выберите Wi-Fi Direct в разделе «Настройка подключения».</string>
-    <string name="wireless_problem_car_hotspot_not_saved">Имя и пароль точки доступа автомобиля не сохранены. Введите их в разделе «Настройка подключения» или выберите Wi-Fi Direct.</string>
+    <string name="wireless_problem_car_hotspot_off">Точка доступа автомобиля выключена. Включите её в настройках автомобиля. Если автомобиль блокирует свою точку доступа, выберите «Точка доступа приложения» или Wi-Fi Direct в разделе «Настройка подключения».</string>
+    <string name="wireless_problem_car_hotspot_not_saved">Имя и пароль точки доступа автомобиля не сохранены. Введите их в разделе «Настройка подключения». Если автомобиль скрывает их или блокирует свою точку доступа, выберите «Точка доступа приложения» или Wi-Fi Direct.</string>
     <string name="wireless_problem_app_hotspot_refused">Android не разрешил запустить точку доступа приложения. Оставьте это приложение открытым на экране и снова нажмите «Подключить».</string>
     <string name="wireless_problem_app_hotspot_blocked">Этот автомобиль блокирует точки доступа, включая точку доступа приложения. Используйте вместо неё Wi-Fi Direct.</string>
     <string name="wireless_problem_no_network_for_phone">Телефон вышел на связь, но для него не было сети Wi-Fi.</string>

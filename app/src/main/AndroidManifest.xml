@@ -19,6 +19,9 @@
         <package android:name="com.example.amapservice" />
         <package android:name="com.ts.car.someip.service" />
         <package android:name="com.google.android.projection.gearhead" />
+        <!-- DiAuto / Open Headunit: when still installed it may hold Wi-Fi Direct (WifiDirectManager). -->
+        <package android:name="com.andrerinas.headunitrevived" />
+        <package android:name="com.shihab.diplay" />
     </queries>
 
     <uses-feature

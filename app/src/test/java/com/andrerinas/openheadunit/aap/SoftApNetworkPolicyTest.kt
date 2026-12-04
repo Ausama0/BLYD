@@ -109,6 +109,8 @@ class SoftApNetworkPolicyTest {
     fun `a WiFi Direct group is never mistaken for our access point`() {
         // That is the other transport, with its own credential source.
         assertNull(SoftApNetworkPolicy.pickApInterface(listOf(iface("p2p-wlan0-7"))))
+        // DiLink 5.0: p2p0 holds the Wi-Fi Direct group's address while a group is up.
+        assertNull(SoftApNetworkPolicy.pickApInterface(listOf(iface("p2p0"))))
     }
 
     @Test

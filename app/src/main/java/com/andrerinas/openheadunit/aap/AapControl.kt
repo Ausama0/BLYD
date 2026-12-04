@@ -356,7 +356,7 @@ internal class AapControlService(
 
     private fun byebyeRequest(request: Control.ByeByeRequest, channel: Int): Int {
         AppLog.i("!!! RECEIVED BYEBYE REQUEST FROM PHONE !!! Reason: ${request.reason}")
-        SessionTrace.ended("the phone saying goodbye (${request.reason})")
+        SessionTrace.ended("the phone saying goodbye (${request.reason})", byPhone = true)
 
         val msg = AapMessage(channel, Control.ControlMsgType.MESSAGE_BYEBYE_RESPONSE_VALUE, Control.ByeByeResponse.newBuilder().build())
         AppLog.i("Sending BYEYERESPONSE")

@@ -122,6 +122,12 @@ internal object WirelessSetupProbe {
                 "secondary set by hand=${yesNo(settings.manualSecondaryBluetoothServiceName.isNotEmpty())}"
         },
         read("Log level") { settings.exporterLogLevel },
+        // Two phone-link apps running at once compete for the phone and for Wi-Fi Direct.
+        read("Other phone-link apps installed") { InstalledPhoneLinkApps.describe(context) },
+        read("Routes held to 720p / 30 fps after the phone refused more") {
+            com.andrerinas.openheadunit.aap.WirelessVideoFallback.attach(context)
+            com.andrerinas.openheadunit.aap.WirelessVideoFallback.describe()
+        },
     )
 
     private fun permissionLines(context: Context): List<String> {
@@ -245,6 +251,18 @@ internal object WirelessSetupProbe {
                 }
             },
             read("System hotspot") { SoftApStateReader.read(context) },
+            // The channel the car's own Wi-Fi is joined on decides where a Wi-Fi Direct group and
+            // the app hotspot can go: a radio that holds one channel at a time shares it.
+            read("Car's own Wi-Fi joined on") {
+                @Suppress("DEPRECATION")
+                val info = wifi?.connectionInfo
+                when {
+                    wifi == null -> "unreadable (no WifiManager)"
+                    info == null || info.supplicantState != android.net.wifi.SupplicantState.COMPLETED -> "not joined to a network"
+                    info.frequency <= 0 -> "a network, channel unreadable"
+                    else -> "${info.frequency} MHz (${if (info.frequency > 4000) "5 GHz" else "2.4 GHz"})"
+                }
+            },
         )
     }
 

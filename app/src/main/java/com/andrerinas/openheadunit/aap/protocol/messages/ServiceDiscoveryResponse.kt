@@ -26,29 +26,59 @@ class ServiceDiscoveryResponse(private val context: Context)
             val settings = App.provide(context).settings
             // The app hotspot on 2.4 GHz (or a band it could not read) cannot carry a full-rate
             // stream: ask for at most 720p and 30 fps, as upstream Open Headunit does. Decided
-            // before the resolution is chosen so the touch mapping and margins follow it. USB and
-            // every other wireless route are left exactly as they were.
+            // before the resolution is chosen so the touch mapping and margins follow it. USB is
+            // never capped; the other wireless routes only by the two rules further down.
             val appHotspotBand = LocalHotspotCredentialsProvider.servingBand
-            val appHotspotCap = LocalHotspotPolicy.capsVideo(
-                wirelessSession = App.provide(context).commManager.isWirelessSession,
-                appHotspotRoute = settings.wifiConnectionMode == 3 &&
-                    NativeTransport.fromSetting(settings.nativeApTransport) == NativeTransport.LOCAL_HOTSPOT,
+            val wirelessSession = App.provide(context).commManager.isWirelessSession
+            val nativeTransport = if (settings.wifiConnectionMode == 3)
+                NativeTransport.fromSetting(settings.nativeApTransport) else null
+            val hotspotCap = LocalHotspotPolicy.capsVideo(
+                wirelessSession = wirelessSession,
+                appHotspotRoute = nativeTransport == NativeTransport.LOCAL_HOTSPOT,
                 band = appHotspotBand,
             )
-            // With a decoder that handles it, H.265 lifts the cap to 1080p over the same link.
-            val appHotspotHevc = LocalHotspotPolicy.usesHevc(
-                caps = appHotspotCap,
+            // A Wi-Fi Direct group that is not on 5 GHz, and any other wireless route on which the
+            // phone has hung up on a bigger picture (WirelessVideoFallback), is asked for the one
+            // picture that has held on this car's 2.4 GHz link: H.264 at 720p and 30 fps. The app
+            // hotspot keeps its own rule, exactly as before. Each is named in the log below.
+            val wifiDirectMhz = com.andrerinas.openheadunit.connection.WifiDirectLink.groupMhz
+            val wifiDirectCap = LocalHotspotPolicy.capsWifiDirect(
+                wirelessSession = wirelessSession,
+                wifiDirectRoute = nativeTransport == NativeTransport.WIFI_DIRECT,
+                groupMhz = wifiDirectMhz,
+            )
+            val fallback = com.andrerinas.openheadunit.aap.WirelessVideoFallback
+            fallback.attach(context)
+            val fallbackRoute = fallback.routeKey(wirelessSession, nativeTransport, wifiDirectMhz)
+            val fallbackWhy = fallback.reason(fallbackRoute)
+            val cap = LocalHotspotPolicy.capFor(hotspotCap, wifiDirectCap, fallbackCap = fallbackWhy != null)
+            val provenCap = cap == LocalHotspotPolicy.Cap.PROVEN
+            val appHotspotCap = cap != LocalHotspotPolicy.Cap.NONE
+            // With a decoder that handles it, H.265 lifts the app hotspot's cap to 1080p over the
+            // same link. The proven cap never uses it.
+            val appHotspotHevc = cap == LocalHotspotPolicy.Cap.APP_HOTSPOT && LocalHotspotPolicy.usesHevc(
+                caps = true,
                 codecSetting = settings.videoCodec,
-                hevcReliable = appHotspotCap && com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcReliable(),
-                hevcSupported = appHotspotCap && com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcSupported(),
+                hevcReliable = com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcReliable(),
+                hevcSupported = com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcSupported(),
             )
             val appHotspotCeiling = LocalHotspotPolicy.ceiling(appHotspotCap, appHotspotHevc)
-            HeadUnitScreenConfig.setLinkCeiling(appHotspotCeiling)
+            // The proven cap is chosen afresh for every session, so a reconnect gets the same
+            // layout as the first connection. The app hotspot's call is as it was in 1.0.5.
+            HeadUnitScreenConfig.setLinkCeiling(appHotspotCeiling, renegotiate = provenCap)
             val frameRateToRequest = LocalHotspotPolicy.cappedFrameRate(settings.fpsLimit, appHotspotCap)
+            // The codec the rest of this function decides with: the proven cap is H.264 by definition.
+            val codecSetting = if (provenCap) "H.264" else settings.videoCodec
             if (appHotspotCap) {
-                AppLog.i("[ServiceDiscovery] App hotspot on ${appHotspotBand?.label ?: "an unknown band"}: asking for at most " +
+                val why = when {
+                    hotspotCap -> "App hotspot on ${appHotspotBand?.label ?: "an unknown band"}"
+                    wifiDirectCap -> "Wi-Fi Direct on " + (if (wifiDirectMhz > 0) "2.4 GHz ($wifiDirectMhz MHz)" else "an unknown band")
+                    else -> fallbackWhy ?: "The phone refused a bigger picture"
+                }
+                AppLog.i("[ServiceDiscovery] $why: asking for at most " +
                     "${appHotspotCeiling?.resName} and ${LocalHotspotPolicy.CAPPED_FRAME_RATE} fps" +
-                    (if (appHotspotHevc) " in H.265" else " in H.264"))
+                    (if (appHotspotHevc) " in H.265" else " in H.264") +
+                    (if (provenCap && settings.videoCodec == "H.265") " (the H.265 choice in Settings is not used on this link)" else ""))
             }
             // Initialize HeadUnitScreenConfig with actual physical screen dimensions
             HeadUnitScreenConfig.init(context, context.resources.displayMetrics, settings)
@@ -83,7 +113,7 @@ class ServiceDiscoveryResponse(private val context: Context)
                 service.id = Channel.ID_VID
                 service.mediaSinkService = Control.Service.MediaSinkService.newBuilder().also { mediaSinkServiceBuilder ->
                     val explicitSoftwareHevc =
-                        settings.videoCodec == VideoDecoder.CodecType.H265.settingsValue &&
+                        codecSetting == VideoDecoder.CodecType.H265.settingsValue &&
                                 settings.forceSoftwareDecoding &&
                                 when (settings.softwareVideoDecoder) {
                                     com.andrerinas.openheadunit.utils.Settings.SoftwareVideoDecoder.BUNDLED_FFMPEG ->
@@ -94,7 +124,7 @@ class ServiceDiscoveryResponse(private val context: Context)
                     val hevcAvailableForUserChoice =
                         com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcSupported() || explicitSoftwareHevc
 
-                    val codecToRequest = when (settings.videoCodec) {
+                    val codecToRequest = when (codecSetting) {
                         "H.265" -> if (hevcAvailableForUserChoice) {
                             Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265
                         } else {
@@ -140,9 +170,13 @@ class ServiceDiscoveryResponse(private val context: Context)
                     AppLog.i("[ServiceDiscovery] NegotiatedResolution is: ${HeadUnitScreenConfig.getNegotiatedWidth()}x${HeadUnitScreenConfig.getNegotiatedHeight()}")
                     com.andrerinas.openheadunit.aap.SessionTrace.reached("service discovery")
                     com.andrerinas.openheadunit.aap.SessionTrace.video(
-                        (if (effectiveCodec == Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265) "H.265" else "H.264") +
-                            " ${HeadUnitScreenConfig.getNegotiatedWidth()}x${HeadUnitScreenConfig.getNegotiatedHeight()}" +
-                            " $frameRateToRequest fps"
+                        hevc = effectiveCodec == Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265,
+                        width = HeadUnitScreenConfig.getNegotiatedWidth(),
+                        height = HeadUnitScreenConfig.getNegotiatedHeight(),
+                        fps = frameRateToRequest,
+                        fallbackRoute = fallbackRoute,
+                        // Only a cap the fallback alone decided can confirm it afterwards.
+                        cappedByFallback = provenCap && !wifiDirectCap,
                     )
                     logNegotiatedCodecCapability(effectiveCodec, frameRateToRequest)
                     AppLog.i("[ServiceDiscovery] Margins are: ${phoneWidthMargin}x${phoneHeightMargin}")

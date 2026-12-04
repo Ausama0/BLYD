@@ -36,7 +36,9 @@ object SoftApNetworkPolicy {
     /**
      * Interfaces that can hold a site-local IPv4 and are never an access point.
      *
-     * `p2p-*` is the WiFi Direct transport, which has its own credential source. `tun*`/`dummy*`
+     * `p2p*` is the WiFi Direct transport, which has its own credential source: the group interfaces
+     * (`p2p-wlan0-3`) and, on DiLink 5.0, `p2p0` itself, which holds the group's address while a
+     * Wi-Fi Direct group is up and was taken for the car's hotspot (BLYD 1.0.5 report). `tun*`/`dummy*`
      * is this app's own VPN service, which parks a 10.x address on the device while it runs.
      *
      * `apcli*` and `sta*` are stations wearing an access point's name. On MediaTek and Ralink
@@ -54,7 +56,7 @@ object SoftApNetworkPolicy {
      * defence that does not depend on knowing every name in advance.
      */
     private val EXCLUDED_PREFIXES = listOf(
-        "p2p-", "tun", "dummy", "apcli", "sta", "seth_lte", "ccmni", "rmnet",
+        "p2p", "tun", "dummy", "apcli", "sta", "seth_lte", "ccmni", "rmnet",
         // DiLink 5.0 names its modem data interfaces r_rmnet_data*; bt-pan is Bluetooth tethering.
         "r_rmnet", "bt-pan"
     )

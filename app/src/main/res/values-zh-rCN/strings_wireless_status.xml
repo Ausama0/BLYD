@@ -17,10 +17,10 @@
     <string name="wireless_problem_nearby_permission">请为此应用允许\"附近设备\"权限，以便创建 Wi-Fi 网络。</string>
     <string name="wireless_problem_wifi_off">车辆 Wi-Fi 已关闭。请将其打开，无需连接任何网络。</string>
     <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct 当前不可用。请关闭车载热点并打开车辆 Wi-Fi。</string>
-    <string name="wireless_problem_wifi_direct_other_app">另一个应用正在使用 Wi-Fi Direct。请关闭其他手机互联应用（CarPlay、CarLink 等），然后再次点击连接。</string>
+    <string name="wireless_problem_wifi_direct_other_app">另一个应用正在使用 Wi-Fi Direct，通常是 DiAuto。请关闭 DiAuto 和其他手机互联应用（CarPlay、CarLink 等），或关闭再打开车机 Wi-Fi，然后再次点击连接。</string>
     <string name="wireless_problem_wifi_direct_create_failed">车辆无法创建 Wi-Fi Direct 网络。请关闭再打开车辆 Wi-Fi，然后再次点击连接。</string>
-    <string name="wireless_problem_car_hotspot_off">车载热点已关闭。请打开热点，或在连接设置中选择 Wi-Fi Direct。</string>
-    <string name="wireless_problem_car_hotspot_not_saved">尚未保存车载热点的名称和密码。请在连接设置中输入，或选择 Wi-Fi Direct。</string>
+    <string name="wireless_problem_car_hotspot_off">车载热点已关闭。请在车机设置中打开热点。如果此车锁定了热点，请在连接设置中选择应用热点或 Wi-Fi Direct。</string>
+    <string name="wireless_problem_car_hotspot_not_saved">尚未保存车载热点的名称和密码。请在连接设置中输入。如果此车隐藏了这些信息或锁定了热点，请选择应用热点或 Wi-Fi Direct。</string>
     <string name="wireless_problem_app_hotspot_refused">Android 拒绝启动应用热点。请让此应用保持在屏幕上打开，然后再次点击连接。</string>
     <string name="wireless_problem_app_hotspot_blocked">此车辆会阻止热点，包括应用自身的热点。请改用 Wi-Fi Direct。</string>
     <string name="wireless_problem_no_network_for_phone">手机已发起连接，但没有可提供给它的 Wi-Fi 网络。</string>

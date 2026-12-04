@@ -25,6 +25,9 @@ internal class P2pSessionOwnership(recordedName: String? = null) {
      */
     private val knownNames = LinkedHashSet<String>()
 
+    /** Groups this app did not make and took over because nobody was on them; see [adopt]. */
+    private val takenOver = HashSet<String>()
+
     fun start() { requested = true }
     fun stop() { requested = false; generation++; created = false }
     fun setEnabled(value: Boolean) {
@@ -55,6 +58,20 @@ internal class P2pSessionOwnership(recordedName: String? = null) {
         }
     }
     fun expectSystemName() { networkName = null; created = false }
+
+    /**
+     * Counts a group this app did not make as one of ours, so the normal removal takes it down and
+     * waits it out. Only for a group nobody is connected to (P2pIdleGroupTakeover). It is never the
+     * current group: it is there to be removed, not handed to a phone.
+     */
+    fun adopt(name: String?) {
+        if (name.isNullOrBlank()) return
+        remember(name)
+        takenOver.add(name)
+    }
+
+    /** True for a group [adopt] took over, which must not be given to a phone as ours. */
+    fun wasTakenOver(name: String?): Boolean = name != null && name in takenOver && name != networkName
 
     private fun remember(name: String) {
         if (name.isBlank()) return

@@ -43,8 +43,8 @@ class HeadUnitScreenConfigLinkCeilingTest {
     @After fun noCeilingLeftBehind() = HeadUnitScreenConfig.resetForTest()
 
     /** What ServiceDiscoveryResponse.makeProto() does before it reads the resolution. */
-    private fun announce(ceiling: Settings.Resolution?, settings: Settings = settings()) {
-        HeadUnitScreenConfig.setLinkCeiling(ceiling)
+    private fun announce(ceiling: Settings.Resolution?, settings: Settings = settings(), renegotiate: Boolean = false) {
+        HeadUnitScreenConfig.setLinkCeiling(ceiling, renegotiate)
         HeadUnitScreenConfig.init(context, metrics, settings)
         HeadUnitScreenConfig.beginSession()
     }
@@ -66,6 +66,54 @@ class HeadUnitScreenConfigLinkCeilingTest {
         HeadUnitScreenConfig.resetForTest()
         announce(cap, settings().apply { dpiPixelDensity = 240 })
         assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+    }
+
+    // Wi-Fi Direct on 2.4 GHz and the refusal fallback (BLYD 1.0.6): a reconnect in the same run
+    // of the app must look like the first connection.
+    @Test fun aCeilingChosenAfreshGivesEveryLaterSessionTheSameDensity() {
+        val chosen = settings().apply { dpiPixelDensity = 240 }
+        announce(cap, chosen, renegotiate = true)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+        HeadUnitScreenConfig.endSession()
+
+        announce(cap, chosen, renegotiate = true)
+        assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+        HeadUnitScreenConfig.endSession()
+
+        announce(cap, chosen, renegotiate = true)
+        assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+    }
+
+    // The app hotspot's own call is left exactly as it was in 1.0.5, second session included: the
+    // owner asked for that route not to be touched. This pins it, so a change here is a decision.
+    @Test fun theAppHotspotCeilingBehavesAsItDidIn105() {
+        val chosen = settings().apply { dpiPixelDensity = 240 }
+        announce(cap, chosen)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+        HeadUnitScreenConfig.endSession()
+
+        announce(cap, chosen)
+        assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(240, HeadUnitScreenConfig.getDensityDpi())
+    }
+
+    // In 1.0.5 an app hotspot session after a Wi-Fi Direct one found the ceiling changed and chose
+    // afresh. It still does, although Wi-Fi Direct now sets the same ceiling.
+    @Test fun anAppHotspotSessionAfterAWifiDirectOneIsChosenAfreshAsBefore() {
+        val chosen = settings().apply { dpiPixelDensity = 240 }
+        announce(cap, chosen, renegotiate = true)
+        HeadUnitScreenConfig.endSession()
+
+        announce(cap, chosen)
+        assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+        HeadUnitScreenConfig.endSession()
+
+        // And a Wi-Fi Direct session after an app hotspot one gets the first session's density too.
+        announce(cap, chosen, renegotiate = true)
         assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
     }
 

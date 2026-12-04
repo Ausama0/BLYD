@@ -46,6 +46,10 @@ object HeadUnitScreenConfig {
     // layout. Without it a capped session read as a narrow screen (~850 dp) and Android Auto fell
     // back to one app with oversized icons (seen on a Sealion 06 over the app hotspot).
     @Volatile private var linkDensityScale: Float = 1f
+    // Whether the ceiling in force was set to be chosen afresh for every session (setLinkCeiling's
+    // renegotiate). Kept so that a switch between a route that asks for it and one that does not
+    // counts as a change of ceiling even when both name the same resolution.
+    @Volatile private var linkCeilingRenegotiates = false
 
     private lateinit var currentSettings: Settings // Store settings instance
 
@@ -235,6 +239,7 @@ object HeadUnitScreenConfig {
         isResolutionLocked = false
         announced = null
         linkCeiling = null
+        linkCeilingRenegotiates = false
     }
 
     /**
@@ -246,12 +251,27 @@ object HeadUnitScreenConfig {
      * ended keeps it): that lock holds a size chosen under the old ceiling, and the next session
      * would otherwise inherit a 720p cap it does not need, or miss one it does. A running session
      * is never touched; the ceiling then waits for the next one.
+     *
+     * [renegotiate] re-chooses for every session, changed ceiling or not. A lock left by an earlier
+     * session holds the capped size, and choosing again from that size finds nothing left to cap:
+     * the density scale goes back to 1, so a second session under the same ceiling was sent the
+     * panel's full density with the smaller picture and Android Auto laid out a narrower screen
+     * than on the first (seen on the emulator, BLYD 1.0.6). Choosing from the panel each time gives
+     * every session what the first one got. Wi-Fi Direct and the refusal fallback ask for it. The
+     * app hotspot does not, so it behaves exactly as it has since 1.0.5.
      */
     @Synchronized
-    fun setLinkCeiling(ceiling: Settings.Resolution?) {
-        if (linkCeiling == ceiling) return
-        AppLog.i("[RES_CAP] link ceiling ${linkCeiling?.resName ?: "none"} -> ${ceiling?.resName ?: "none"}")
+    fun setLinkCeiling(ceiling: Settings.Resolution?, renegotiate: Boolean = false) {
+        val again = renegotiate && ceiling != null
+        val changed = linkCeiling != ceiling || linkCeilingRenegotiates != again
+        if (!changed && !again) return
+        if (linkCeiling != ceiling) {
+            AppLog.i("[RES_CAP] link ceiling ${linkCeiling?.resName ?: "none"} -> ${ceiling?.resName ?: "none"}")
+        } else {
+            AppLog.i("[RES_CAP] link ceiling ${ceiling?.resName ?: "none"} again; choosing the resolution afresh for this session")
+        }
         linkCeiling = ceiling
+        linkCeilingRenegotiates = again
         if (isInitialized && announced == null) {
             dropLock()
             recalculate()

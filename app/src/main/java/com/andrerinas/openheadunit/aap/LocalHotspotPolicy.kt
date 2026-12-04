@@ -117,6 +117,32 @@ object LocalHotspotPolicy {
         wirelessSession && appHotspotRoute && band != Band.GHZ_5
 
     /**
+     * The same cap for a Wi-Fi Direct session whose group is not on 5 GHz ([groupMhz] 0, unknown,
+     * caps too). On a Seal 6 (BLYD 1.0.5) the phone joined a 2.4 GHz group, was asked for 1080p at
+     * 60 fps, set up its channels and hung up 3 s later without a frame, while 720p at 30 fps held
+     * for the whole drive over the 2.4 GHz app hotspot. The car's Wi-Fi Direct lands on 2.4 GHz
+     * whenever the car itself is joined to a 2.4 GHz network: 5 GHz group creation then fails.
+     */
+    fun capsWifiDirect(wirelessSession: Boolean, wifiDirectRoute: Boolean, groupMhz: Int): Boolean =
+        wirelessSession && wifiDirectRoute && groupMhz <= 4000
+
+    /** Which rule caps a session; see [capFor]. */
+    enum class Cap { NONE, APP_HOTSPOT, PROVEN }
+
+    /**
+     * The cap a session gets. [Cap.APP_HOTSPOT] is the app hotspot's own rule, as it has been since
+     * 1.0.5: H.264 at 720p, or 1080p when H.265 is chosen in Settings ([usesHevc]). [Cap.PROVEN] is
+     * the one picture that has held on this car's 2.4 GHz link, H.264 at 720p and 30 fps whatever
+     * codec is chosen: for a Wi-Fi Direct group that is not on 5 GHz, and for a route on which the
+     * phone refused more ([WirelessVideoFallback]). The app hotspot's rule wins when both apply.
+     */
+    fun capFor(hotspotCap: Boolean, wifiDirectCap: Boolean, fallbackCap: Boolean): Cap = when {
+        hotspotCap -> Cap.APP_HOTSPOT
+        wifiDirectCap || fallbackCap -> Cap.PROVEN
+        else -> Cap.NONE
+    }
+
+    /**
      * The ceiling when the session can use H.265 instead: 1080p. HEVC carries about the same
      * picture in roughly half the bits H.264 needs, so 1080p H.265 fits the 2.4 GHz link that
      * 720p H.264 was capped for, and the picture is sharper on a 1080p-class car screen.

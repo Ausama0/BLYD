@@ -2025,6 +2025,9 @@ class AapService : Service(), UsbReceiver.Listener {
                         nativeAaHandshakeManager?.start()
                     }
 
+                    // A Connect press is the user asking for Android Auto now. On Wi-Fi Direct, a
+                    // route another app's group had stopped looks again at once.
+                    if (nativeTransport() == NativeTransport.WIFI_DIRECT) wifiDirectManager?.noteUserAskedToConnect()
                     nativeAaHandshakeManager?.manualPoke(mac)
                 }
             }

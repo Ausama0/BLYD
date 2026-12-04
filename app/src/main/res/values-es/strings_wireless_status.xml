@@ -17,10 +17,10 @@
     <string name="wireless_problem_nearby_permission">Permite \"Dispositivos cercanos\" a esta aplicación para que pueda crear la red Wi-Fi.</string>
     <string name="wireless_problem_wifi_off">El Wi-Fi del coche está desactivado. Actívalo. No necesita conectarse a ninguna red.</string>
     <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct no está disponible ahora. Desactiva el punto de acceso del coche y activa su Wi-Fi.</string>
-    <string name="wireless_problem_wifi_direct_other_app">Otra aplicación está usando Wi-Fi Direct. Cierra otras aplicaciones de conexión con el teléfono (CarPlay, CarLink y similares) y vuelve a pulsar Conectar.</string>
+    <string name="wireless_problem_wifi_direct_other_app">Otra aplicación está usando Wi-Fi Direct, a menudo DiAuto. Cierra DiAuto y otras aplicaciones de conexión con el teléfono (CarPlay, CarLink y similares), o apaga y enciende el Wi-Fi del coche, y vuelve a pulsar Conectar.</string>
     <string name="wireless_problem_wifi_direct_create_failed">El coche no pudo crear la red Wi-Fi Direct. Desactiva y vuelve a activar el Wi-Fi del coche, y luego vuelve a pulsar Conectar.</string>
-    <string name="wireless_problem_car_hotspot_off">El punto de acceso del coche está desactivado. Actívalo o elige Wi-Fi Direct en Configuración de conexión.</string>
-    <string name="wireless_problem_car_hotspot_not_saved">El nombre y la contraseña del punto de acceso del coche no están guardados. Introdúcelos en Configuración de conexión o elige Wi-Fi Direct.</string>
+    <string name="wireless_problem_car_hotspot_off">El punto de acceso del coche está desactivado. Actívalo en los ajustes del coche. Si este coche bloquea su punto de acceso, elige Punto de acceso de la app o Wi-Fi Direct en Configuración de conexión.</string>
+    <string name="wireless_problem_car_hotspot_not_saved">El nombre y la contraseña del punto de acceso del coche no están guardados. Introdúcelos en Configuración de conexión. Si este coche los oculta o bloquea su punto de acceso, elige Punto de acceso de la app o Wi-Fi Direct.</string>
     <string name="wireless_problem_app_hotspot_refused">Android no permitió iniciar el punto de acceso de la aplicación. Mantén esta aplicación abierta en pantalla y vuelve a pulsar Conectar.</string>
     <string name="wireless_problem_app_hotspot_blocked">Este coche bloquea los puntos de acceso, incluido el de la aplicación. Usa Wi-Fi Direct en su lugar.</string>
     <string name="wireless_problem_no_network_for_phone">El teléfono se comunicó, pero no había ninguna red Wi-Fi que ofrecerle.</string>

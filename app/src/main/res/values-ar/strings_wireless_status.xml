@@ -17,10 +17,10 @@
     <string name="wireless_problem_nearby_permission">اسمح لهذا التطبيق بإذن «الأجهزة القريبة» ليتمكن من إنشاء شبكة Wi-Fi.</string>
     <string name="wireless_problem_wifi_off">Wi-Fi السيارة مطفأ. شغّله، ولا يلزم أن يتصل بأي شبكة.</string>
     <string name="wireless_problem_wifi_direct_unavailable">Wi-Fi Direct غير متاح الآن. أطفئ نقطة اتصال السيارة وشغّل Wi-Fi.</string>
-    <string name="wireless_problem_wifi_direct_other_app">تطبيق آخر يستخدم Wi-Fi Direct. أغلق تطبيقات ربط الهاتف الأخرى (مثل CarPlay وCarLink) ثم اضغط «اتصال» مرة أخرى.</string>
+    <string name="wireless_problem_wifi_direct_other_app">تطبيق آخر يستخدم Wi-Fi Direct، وغالبًا يكون DiAuto. أغلق DiAuto وتطبيقات ربط الهاتف الأخرى (مثل CarPlay وCarLink)، أو أطفئ Wi-Fi السيارة وشغّله، ثم اضغط «اتصال» مرة أخرى.</string>
     <string name="wireless_problem_wifi_direct_create_failed">تعذّر على السيارة إنشاء شبكة Wi-Fi Direct. أطفئ Wi-Fi السيارة ثم شغّله، واضغط «اتصال» مرة أخرى.</string>
-    <string name="wireless_problem_car_hotspot_off">نقطة اتصال السيارة مطفأة. شغّلها، أو اختر Wi-Fi Direct من إعداد الاتصال.</string>
-    <string name="wireless_problem_car_hotspot_not_saved">لم يُحفظ اسم نقطة اتصال السيارة وكلمة مرورها. أدخلهما في إعداد الاتصال، أو اختر Wi-Fi Direct.</string>
+    <string name="wireless_problem_car_hotspot_off">نقطة اتصال السيارة مطفأة. شغّلها من إعدادات السيارة. إذا كانت السيارة تقفل نقطة اتصالها، اختر «نقطة اتصال التطبيق» أو Wi-Fi Direct من إعداد الاتصال.</string>
+    <string name="wireless_problem_car_hotspot_not_saved">لم يُحفظ اسم نقطة اتصال السيارة وكلمة مرورها. أدخلهما في إعداد الاتصال. إذا كانت السيارة تخفيهما أو تقفل نقطة اتصالها، اختر «نقطة اتصال التطبيق» أو Wi-Fi Direct.</string>
     <string name="wireless_problem_app_hotspot_refused">رفض Android تشغيل نقطة اتصال التطبيق. أبقِ التطبيق مفتوحًا على الشاشة واضغط «اتصال» مرة أخرى.</string>
     <string name="wireless_problem_app_hotspot_blocked">هذه السيارة تمنع نقاط الاتصال، ومنها نقطة اتصال التطبيق. استخدم Wi-Fi Direct بدلًا منها.</string>
     <string name="wireless_problem_no_network_for_phone">اتصل الهاتف، لكن لم تكن هناك شبكة Wi-Fi لإعطائها له.</string>

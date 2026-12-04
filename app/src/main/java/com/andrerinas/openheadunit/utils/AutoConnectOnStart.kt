@@ -37,6 +37,18 @@ object AutoConnectOnStart {
 
     fun markDone() { doneThisProcess = true }
 
+    /**
+     * Connect phone was pressed by hand. An automatic press still waiting for the service to arm
+     * stands down: on a Seal 6 (1.0.5) both landed 0.2 s apart and asked for the same phone twice.
+     */
+    @Volatile var userPressedConnect = false
+        private set
+
+    fun noteUserPressedConnect() {
+        userPressedConnect = true
+        doneThisProcess = true
+    }
+
     /** Pure decision, so it is unit-tested. */
     fun shouldConnect(
         enabled: Boolean,
@@ -47,7 +59,7 @@ object AutoConnectOnStart {
         phone: String?,
     ): Boolean = enabled && !alreadyDone && nativeWireless && wirelessAllowed && !sessionActive && !phone.isNullOrBlank()
 
-    internal fun resetForTest() { doneThisProcess = false }
+    internal fun resetForTest() { doneThisProcess = false; userPressedConnect = false }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

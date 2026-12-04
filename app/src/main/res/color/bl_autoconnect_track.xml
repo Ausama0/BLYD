@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mint when on, the card border when off: the home screen's Connect automatically switch. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/da_accent" android:state_checked="true"/>
+    <item android:color="@color/da_border"/>
+</selector>
