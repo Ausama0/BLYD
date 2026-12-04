@@ -9,8 +9,16 @@ import org.junit.Test
 
 class LocalHotspotHevcTest {
     @Test
-    fun `automatic codec on a reliable decoder gets 1080p in H265`() {
+    fun `automatic codec stays on 720p H264 even on a reliable decoder`() {
+        // 1.0.4 picked H.265 here, and every app hotspot session on a Seal 6 then ended in seconds.
         val hevc = LocalHotspotPolicy.usesHevc(caps = true, codecSetting = "Auto", hevcReliable = true, hevcSupported = true)
+        assertFalse(hevc)
+        assertEquals(Settings.Resolution._1280x720, LocalHotspotPolicy.ceiling(true, hevc))
+    }
+
+    @Test
+    fun `an explicit H265 choice gets 1080p`() {
+        val hevc = LocalHotspotPolicy.usesHevc(caps = true, codecSetting = "H.265", hevcReliable = true, hevcSupported = true)
         assertTrue(hevc)
         assertEquals(Settings.Resolution._1920x1080, LocalHotspotPolicy.ceiling(true, hevc))
     }

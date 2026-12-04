@@ -108,15 +108,32 @@ internal object VehicleDataHub {
     }
 
     /**
-     * Checks the sources in the background, unless the user switched the feature off. Cheap when a
-     * source is already in use or a check is running. Safe from any thread.
+     * Checks the sources in the background, only when the user switched the feature on: a
+     * connection must not ask the car's service anything otherwise. Cheap when a source is already
+     * in use or a check is running. Safe from any thread.
      */
     fun prepare(context: Context) {
         val app = context.applicationContext ?: context
         appContext = app
         val choice = runCatching { App.provide(app).settings.vehicleDataSensorsChoice }.getOrNull()
-        if (choice == false) return
+        if (choice != true) return
         startProbe(app)
+    }
+
+    /**
+     * The settings screen's check, so it can say what this car offers before the switch is turned
+     * on. Runs in the background while no session depends on the car's service, then calls [onDone]
+     * on the main thread. Does nothing when a source is already known.
+     */
+    fun checkForSettings(context: Context, onDone: () -> Unit) {
+        val app = context.applicationContext ?: context
+        appContext = app
+        startProbe(app, minIntervalMs = 0L)
+        val latch = probing ?: return
+        Thread({
+            runCatching { latch.await(REPORT_WAIT_MS, TimeUnit.MILLISECONDS) }
+            Handler(Looper.getMainLooper()).post(onDone)
+        }, "BLYD-vehicle-check").start()
     }
 
     /**
@@ -347,7 +364,7 @@ internal object VehicleDataHub {
         val settings = runCatching { App.provide(app).settings }.getOrNull()
         if (settings != null) {
             val choice = settings.vehicleDataSensorsChoice
-            out += "Car data for Android Auto: switch=" + (choice?.let { if (it) "on" else "off" } ?: "not set (on when a check found speed or gear)") +
+            out += "Car data for Android Auto: switch=" + (choice?.let { if (it) "on" else "off" } ?: "not set (off)") +
                 ", in effect=${if (settings.vehicleDataSensors) "on" else "off"}, stored check result=" +
                 settings.vehicleDataLastProbe.ifEmpty { "never checked" }
         }

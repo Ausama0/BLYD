@@ -33,10 +33,12 @@ internal class AapReadSingleMessage(
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_EOF -> {
                     AppLog.i("AapRead: Connection closed (EOF). Disconnecting.")
+                    SessionTrace.ended("the phone closing the connection")
                     return -1
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_IDLE -> {
                     AppLog.w("AapRead: WiFi read timeout (${timeout}ms) - connection lost.")
+                    SessionTrace.ended("${timeout / 1000} s without data from the phone")
                     return -1
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_DESYNC -> {
@@ -54,6 +56,7 @@ internal class AapReadSingleMessage(
             // This is the most reliable path for intentional disconnects from the Helper.
             if (isMagicGarbage(recvHeader.buf, 0, recvHeader.buf.size)) {
                 AppLog.i("AapRead: Magic Garbage detected in header. Clean disconnect.")
+                SessionTrace.ended("the helper's clean disconnect")
                 return -2
             }
 

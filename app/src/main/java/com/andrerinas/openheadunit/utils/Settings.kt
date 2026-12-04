@@ -705,16 +705,16 @@ class Settings(private val context: Context) {
 
     /**
      * The car's speed and gear for Android Auto (driving status, speed, gear and parking brake
-     * sensors). See vehicle/VehicleDataHub. Until the user sets the switch it is on exactly when a
-     * check of this car found speed or gear readable; either way, a session uses only a source that
+     * sensors). See vehicle/VehicleDataHub. Off until the user switches it on: in 1.0.4 it was on
+     * by default wherever a check found speed or gear, and on a Seal 6 every wireless session then
+     * ended seconds after it began, so it waits for a car test. A session uses only a source that
      * answered in that session. Applies at the next connection.
      */
     var vehicleDataSensors: Boolean
-        get() = vehicleDataSensorsChoice
-            ?: com.andrerinas.openheadunit.vehicle.VehicleProbeSummary.parse(vehicleDataLastProbe).drivingData
+        get() = vehicleDataSensorsChoice ?: false
         set(value) { vehicleDataSensorsChoice = value }
 
-    /** The user's own choice for [vehicleDataSensors], or null while it follows the check. Off also stops the check. */
+    /** The user's own choice for [vehicleDataSensors], or null when never set (off). Only "on" lets a connection read the car. */
     var vehicleDataSensorsChoice: Boolean?
         get() = if (prefs.contains("vehicle-data-sensors")) prefs.getBoolean("vehicle-data-sensors", true) else null
         set(value) {

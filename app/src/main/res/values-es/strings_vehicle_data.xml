@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vehicle_data_title">Datos del coche para Android Auto</string>
-    <string name="vehicle_data_summary">Indica a Android Auto la velocidad y la marcha del coche, para que sepa cuándo está aparcado. Mientras el coche se mueve, Android Auto limita la escritura y el vídeo, como en los coches que lo traen de serie. Se aplica en la próxima conexión.</string>
+    <string name="vehicle_data_summary">Indica a Android Auto la velocidad y la marcha del coche, para que sepa cuándo está aparcado. Mientras el coche se mueve, Android Auto limita la escritura y el vídeo, como en los coches que lo traen de serie. Se aplica en la próxima conexión. Es experimental, así que sigue desactivado hasta que lo actives.</string>
     <string name="vehicle_data_found">Encontrado en este coche: %1$s</string>
     <string name="vehicle_data_not_found">Este coche no deja que BLYD lea su velocidad ni su marcha, así que Android Auto no cambia.</string>
-    <string name="vehicle_data_not_checked">Aún no comprobado. Conecta un teléfono una vez.</string>
+    <string name="vehicle_data_not_checked">Comprobando el coche…</string>
     <string name="vehicle_data_item_speed">velocidad</string>
     <string name="vehicle_data_item_gear">marcha</string>
     <string name="vehicle_data_item_battery">nivel de batería</string>

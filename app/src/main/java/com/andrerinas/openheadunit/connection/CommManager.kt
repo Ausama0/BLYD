@@ -5,6 +5,8 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import com.andrerinas.openheadunit.aap.AapSslContext
 import com.andrerinas.openheadunit.aap.AapTransport
+import com.andrerinas.openheadunit.aap.NativeTransport
+import com.andrerinas.openheadunit.aap.SessionTrace
 import com.andrerinas.openheadunit.aap.KeyDebouncePolicy
 import com.andrerinas.openheadunit.aap.MediaKeyRoutingPolicy
 import com.andrerinas.openheadunit.aap.PlaybackFocusPolicy
@@ -275,6 +277,7 @@ class CommManager(
 
             if (_connection?.connect() ?: false) {
                 settings.saveLastConnection(type = Settings.CONNECTION_TYPE_USB, usbDevice = UsbDeviceCompat.getUniqueName(device))
+                SessionTrace.begin("USB")
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -325,6 +328,14 @@ class CommManager(
                 if (socket !is NearbySocket) {
                     settings.saveLastConnection(type = Settings.CONNECTION_TYPE_WIFI, ip = socket.inetAddress?.hostAddress ?: "")
                 }
+                SessionTrace.begin(
+                    when {
+                        socket is NearbySocket -> "Nearby"
+                        settings.wifiConnectionMode == 3 ->
+                            "wireless over " + NativeTransport.fromSetting(settings.nativeApTransport).name.lowercase()
+                        else -> "wireless"
+                    }
+                )
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -356,6 +367,7 @@ class CommManager(
 
             if (_connection?.connect() ?: false) {
                 settings.saveLastConnection(type = Settings.CONNECTION_TYPE_WIFI, ip = ip)
+                SessionTrace.begin("wireless to port $port")
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -426,6 +438,7 @@ class CommManager(
                     // A session that got this far had a working link to carry video on. See
                     // VideoStarvationPolicy for what it means when one ends without carrying any.
                     sessionReachedHandshake = true
+                    SessionTrace.reached("secure link")
                     videoDecoder.framesRenderedThisSession = 0L
                     silentPeerFailures = 0
                     _connectionState.emit(ConnectionState.HandshakeComplete)
@@ -834,6 +847,7 @@ class CommManager(
      */
     fun disconnect(sendByeBye: Boolean = true, isUserExit: Boolean = true) {
         if (_connectionState.value is ConnectionState.Disconnected) return
+        SessionTrace.ended(if (isUserExit) "BLYD closing it (exit, or a new connection replacing it)" else "BLYD closing it")
 
         HeadUnitScreenConfig.unlockResolution()
 
@@ -904,6 +918,8 @@ class CommManager(
         // here, so the second pass sees a session that never reached the handshake and counts
         // nothing.
         noteSessionEnded(renderedAnyFrame = videoDecoder.framesRenderedThisSession > 0L)
+        // Once per session: the re-entrant second pass finds it already written.
+        SessionTrace.finish(videoDecoder.framesRenderedThisSession)
         try {
             // Only send ByeByeRequest when we are initiating the disconnect (e.g. user pressed
             // disconnect). When the transport self-quit (read error, soTimeout), the connection
@@ -969,6 +985,7 @@ class CommManager(
      */
     fun disconnectForLinkLoss(timeoutMs: Long) {
         if (_connectionState.value is ConnectionState.Disconnected) return
+        SessionTrace.ended("the Wi-Fi link going down")
 
         HeadUnitScreenConfig.unlockResolution()
         // Not clean and not a user exit: an unexpected end the app should try to recover from,

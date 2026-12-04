@@ -93,6 +93,7 @@ class SettingsFragment : Fragment() {
     private var pendingBydLeftHandTraffic: Boolean? = null
     private var pendingDiLink50StandaloneHud: Boolean? = null
     private var pendingVehicleDataSensors: Boolean? = null
+    private var vehicleCheckRequested = false
     private var pendingShowNavigationNotifications: Boolean? = null
     private var pendingSyncMediaSessionAaMetadata: Boolean? = null
     private var pendingResolution: Int? = null
@@ -1334,6 +1335,13 @@ class SettingsFragment : Fragment() {
                     (if (probe.battery) "\n" + getString(R.string.vehicle_data_battery_note) else "")
             }
             items.add(SettingItem.InfoBanner(stableId = "vehicleDataStatus", textResId = R.string.vehicle_data_not_checked, text = status))
+            // Connections no longer check the car while the switch is off, so this screen does.
+            if (!probe.checked && !vehicleCheckRequested) {
+                vehicleCheckRequested = true
+                com.andrerinas.openheadunit.vehicle.VehicleDataHub.checkForSettings(requireContext()) {
+                    if (isAdded) updateSettingsList()
+                }
+            }
         }
 
 

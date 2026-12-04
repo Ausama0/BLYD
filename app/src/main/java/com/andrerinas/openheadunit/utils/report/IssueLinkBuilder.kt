@@ -21,14 +21,15 @@ object IssueLinkBuilder {
     /** Log lines worth the space, in no particular order. */
     val KEY_LOG_MARKERS = listOf(
         "Attempt summary",
+        "Session summary",
         "Handshake failed",
         "No interface looks like",
         "credential refresh abandoned",
         "BSSID source",
     )
 
-    const val MAX_KEY_LINES = 6
-    const val MAX_KEY_LINE_CHARS = 180
+    const val MAX_KEY_LINES = 8
+    const val MAX_KEY_LINE_CHARS = 220
     private const val MAX_TITLE_CHARS = 90
 
     data class Summary(

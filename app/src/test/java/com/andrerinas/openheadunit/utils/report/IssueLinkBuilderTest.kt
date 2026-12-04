@@ -139,10 +139,13 @@ class IssueLinkBuilderTest {
             "1796220186000 [4] [1] NativeAA: attempt SUMMARY: second",
             "[99] Handshake failed on accessory device X",
             "1796220187000 [4] " + "NativeAA: Attempt summary ".padEnd(400, 'z'),
-        ).joinToString("\n")
+            // One more than the limit holds, so the oldest match is the one dropped.
+        ).let { listOf(it[0], "1796220179000 [4] NativeAA: Attempt summary: oldest") + it.drop(1) }.joinToString("\n")
         val lines = IssueLinkBuilder.keyLines(report, utc)
         assertEquals(IssueLinkBuilder.MAX_KEY_LINES, lines.size)
         assertEquals(listOf(
+            "14:03:00 NativeAA: Attempt summary: bt=ok wifi=failed",
+            "14:03:02 AapTransport: Handshake failed",
             "14:03:03 SoftApCredentials: No interface looks like an access point; waiting for one.",
             "14:03:04 AapService: credential refresh abandoned - the manager was stopped",
             "14:03:05 SoftApCredentials: BSSID source: sysfs",

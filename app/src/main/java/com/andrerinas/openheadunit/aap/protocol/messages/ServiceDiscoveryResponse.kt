@@ -71,8 +71,9 @@ class ServiceDiscoveryResponse(private val context: Context)
 
                     // The car's speed, gear and parking brake, only where this unit let BLYD read them
                     // in this process and the setting is on; otherwise nothing is added.
-                    com.andrerinas.openheadunit.vehicle.VehicleDataHub.sensorsToAnnounce(context, settings)
-                        .forEach { sources.addSensors(makeSensorType(it)) }
+                    val carSensors = com.andrerinas.openheadunit.vehicle.VehicleDataHub.sensorsToAnnounce(context, settings)
+                    carSensors.forEach { sources.addSensors(makeSensorType(it)) }
+                    com.andrerinas.openheadunit.aap.SessionTrace.carSensors(carSensors.map { it.name.lowercase() })
                 }.build()
             }.build()
 
@@ -137,6 +138,12 @@ class ServiceDiscoveryResponse(private val context: Context)
                     mediaSinkServiceBuilder.availableWhileInCall = true
 
                     AppLog.i("[ServiceDiscovery] NegotiatedResolution is: ${HeadUnitScreenConfig.getNegotiatedWidth()}x${HeadUnitScreenConfig.getNegotiatedHeight()}")
+                    com.andrerinas.openheadunit.aap.SessionTrace.reached("service discovery")
+                    com.andrerinas.openheadunit.aap.SessionTrace.video(
+                        (if (effectiveCodec == Media.MediaCodecType.MEDIA_CODEC_VIDEO_H265) "H.265" else "H.264") +
+                            " ${HeadUnitScreenConfig.getNegotiatedWidth()}x${HeadUnitScreenConfig.getNegotiatedHeight()}" +
+                            " $frameRateToRequest fps"
+                    )
                     logNegotiatedCodecCapability(effectiveCodec, frameRateToRequest)
                     AppLog.i("[ServiceDiscovery] Margins are: ${phoneWidthMargin}x${phoneHeightMargin}")
 

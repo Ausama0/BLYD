@@ -125,14 +125,17 @@ object LocalHotspotPolicy {
 
     /**
      * Whether a capped session asks for H.265 at [HEVC_CAPPED_RESOLUTION] rather than H.264 at
-     * [CAPPED_RESOLUTION]. Automatic codec choice uses it only on a decoder known to be reliable
-     * (hardware HEVC on Qualcomm, Samsung, Google or high-end MediaTek); an explicit H.265 choice
-     * uses it wherever HEVC decodes at all; an explicit H.264 choice never does.
+     * [CAPPED_RESOLUTION]. Only an explicit H.265 choice does, and only where HEVC decodes at all.
+     *
+     * Automatic codec choice used to pick H.265 on a reliable decoder (1.0.4). On a Seal 6
+     * (DiLink 5.0, Qualcomm) every app hotspot session with it then ended seconds after the phone
+     * connected, where the same route had held H.264 720p in 1.0.2 and 1.0.3. The phone, not the car,
+     * decides whether it can encode H.265 for Android Auto, and the car cannot ask it first, so
+     * automatic choice stays on H.264 until a car proves otherwise.
      */
     fun usesHevc(caps: Boolean, codecSetting: String, hevcReliable: Boolean, hevcSupported: Boolean): Boolean = when {
         !caps -> false
         codecSetting == "H.265" -> hevcSupported
-        codecSetting == "Auto" -> hevcReliable
         else -> false
     }
 

@@ -149,6 +149,8 @@ class AapTransport(
 
         if (ret < 0) {
             AppLog.i("Quitting because ret < 0 ($ret)")
+            // A cause noted by the reader or the phone's goodbye comes first; this is the fallback.
+            SessionTrace.ended("the read loop stopping (ret $ret)")
             this.quit(clean = (ret == -2))
             return@Callback true
         }
@@ -581,6 +583,7 @@ class AapTransport(
         // HandlerThread's Looper is ready (via HandlerThread.getLooper() → wait/notifyAll).
 
         if (!handshake(connection)) {
+            SessionTrace.ended("the opening handshake failing (version exchange or TLS)")
             quit()
             AppLog.e("Handshake failed")
             return false
