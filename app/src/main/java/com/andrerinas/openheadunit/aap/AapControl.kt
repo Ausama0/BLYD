@@ -52,6 +52,7 @@ internal class AapControlMedia(
                     // The dashboard follows the phone; a request there is about the cluster only and
                     // must never be read as the user leaving Android Auto.
                     val gain = focusRequest.mode != Media.VideoFocusMode.VIDEO_FOCUS_NATIVE
+                    if (gain) com.andrerinas.openheadunit.hud.DashboardMap.Session.askedToDraw()
                     aapTransport.send(VideoFocusEvent(gain = gain, unsolicited = false, channel = Channel.ID_CLUSTER_VID))
                     return 0
                 }
@@ -93,6 +94,15 @@ internal class AapControlMedia(
         AppLog.i("Media Start Request %s: session=%d, config_index=%d", Channel.name(channel), request.sessionId, request.configurationIndex)
 
         aapTransport.setSessionId(channel, request.sessionId)
+        if (channel == Channel.ID_VID) {
+            // Which of the pictures on offer the phone took. With one offer this is always 0.
+            val offered = SessionTrace.offeredVideoConfigs()
+            SessionTrace.videoChosen(request.configurationIndex)
+            if (offered > 1) AppLog.i(
+                "Video: the phone took offer %d of %d (%s fps)",
+                request.configurationIndex + 1, offered, SessionTrace.chosenFrameRate()?.toString() ?: "?"
+            )
+        }
         return 0
     }
 
@@ -105,7 +115,11 @@ internal class AapControlMedia(
             status = Media.Config.ConfigStatus.HEADUNIT
             this.maxUnacked = maxUnacked
 
-            addConfigurationIndices(0)
+            // The offers of service discovery, in the order this unit prefers them. Every channel
+            // has one, except the main screen over the app hotspot, which has its picture at two
+            // frame rates (HotspotPicturePolicy).
+            val offers = if (channel == Channel.ID_VID) SessionTrace.offeredVideoConfigs() else 1
+            for (index in 0 until offers) addConfigurationIndices(index)
         }.build()
         AppLog.i("Config response: %s (maxUnacked=%d)", configResponse, maxUnacked)
         val msg = AapMessage(channel, Media.MsgType.MEDIA_MESSAGE_CONFIG_VALUE, configResponse)
@@ -118,6 +132,7 @@ internal class AapControlMedia(
             // The dashboard has no activity of its own to take focus. It is projected once the main
             // screen is streaming (see AapTransport.requestClusterFocus), and the picture appears
             // when DiAuto's screen hands it a surface.
+            com.andrerinas.openheadunit.hud.DashboardMap.Session.streamOpened()
             aapTransport.requestClusterFocus()
         }
 
@@ -326,6 +341,10 @@ internal class AapControlService(
         AppLog.i("Service Discovery Request: %s", request.phoneName)
 
         val msg = ServiceDiscoveryResponse(context)
+        // The phone streams the dashboard map for the whole session or not at all: from here on
+        // the session goes by what it said, not by a switch the home screen can turn at any time.
+        aapTransport.dashboardAnnounced = msg.announcesDashboard
+        com.andrerinas.openheadunit.hud.DashboardMap.Session.began(msg.announcesDashboard)
         aapTransport.send(msg)
         return 0
     }

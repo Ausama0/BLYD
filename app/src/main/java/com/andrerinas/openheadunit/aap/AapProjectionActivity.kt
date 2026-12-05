@@ -41,6 +41,8 @@ import com.andrerinas.openheadunit.utils.IntentFilters
 import com.andrerinas.openheadunit.view.IProjectionView
 import com.andrerinas.openheadunit.view.GlProjectionView
 import com.andrerinas.openheadunit.view.ProjectionView
+import com.andrerinas.openheadunit.view.ProjectionRendererPolicy
+import com.andrerinas.openheadunit.view.SessionProjectionBackend
 import com.andrerinas.openheadunit.view.TextureProjectionView
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.ToastUtils
@@ -203,6 +205,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 maybeRecoverFromDisplayStall()
             }
             maybeRequestVideoFocus(pictureStopped)
+            tendHotspotDirectQuestion()
             watchdogHandler.postDelayed(this, 2000)
         }
     }
@@ -544,6 +547,86 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     // the offer for a genuinely connected phone.
     private val rendererConfirmPhoneAliveMs = 4000L
 
+    // The app hotspot's direct display path (ProjectionRendererPolicy.forSession): whether this
+    // view was built on it, and the one-time "Do you see the screen?" that goes with it.
+    private var hotspotDirectActive = false
+    /** This screen, as SessionProjectionBackend knows it (not the activity itself, which it must not hold). */
+    private val backendToken = Any()
+    /** When the question went up; 0 while it is not on screen. */
+    private var hotspotDirectAskedAtMs = 0L
+    /** This session's question went unanswered: the rest of it is drawn through the stored backend. */
+    private var hotspotDirectSatOut = false
+
+    private fun isAppHotspotSession(): Boolean = commManager.isWirelessSession &&
+        settings.wifiConnectionMode == 3 &&
+        NativeTransport.fromSetting(settings.nativeApTransport) == NativeTransport.LOCAL_HOTSPOT
+
+    /** Whether the session in progress should be drawn through the direct path. */
+    private fun wantsHotspotDirect(): Boolean = !hotspotDirectSatOut && ProjectionRendererPolicy.usesDirectPath(
+        storedMode = settings.viewMode.value,
+        appHotspotSession = isAppHotspotSession(),
+        boost = settings.appHotspotBoost,
+        direct = settings.hotspotDirectDisplay,
+        softwareYuv = settings.forceSoftwareDecoding,
+    )
+
+    /**
+     * Runs on the 2 s watchdog. Puts the question up once frames are flowing on a direct path the
+     * user has not spoken about yet. Only "Yes" keeps the path: a SurfaceView that shows nothing
+     * looks to the app like one that shows the picture, so a question left alone sends the rest of
+     * the session back to the stored backend (ProjectionRendererPolicy.afterUnanswered).
+     */
+    private fun tendHotspotDirectQuestion() {
+        if (!hotspotDirectActive) return
+        val now = SystemClock.elapsedRealtime()
+        if (hotspotDirectAskedAtMs == 0L) {
+            if (!ProjectionRendererPolicy.asksAboutDirectPath(true, settings.hotspotDirectDisplay)) return
+            if (rendererBanner != null || rendererConfirmResolved) return
+            if (overlayState != OverlayState.HIDDEN) return
+            val rendered = videoDecoder.lastFrameRenderedMs
+            if (rendered <= 0L || now - rendered > 2000L) return
+            showRendererConfirmBanner(
+                reason = "first app-hotspot sessions on the direct display path",
+                onYes = { answerHotspotDirect("the user said the picture is there") },
+                onSwitch = { refuseHotspotDirect("the user pressed Switch renderer") },
+            )
+            hotspotDirectAskedAtMs = now
+            return
+        }
+        // A session that ends under the question takes the bar down with it (the Disconnected
+        // handler), which clears the clock: it counts for nothing and the next session asks again.
+        if (now - hotspotDirectAskedAtMs < ProjectionRendererPolicy.QUESTION_STAYS_MS) return
+        val before = settings.hotspotDirectUnanswered
+        settings.hotspotDirectUnanswered = before + 1
+        if (ProjectionRendererPolicy.afterUnanswered(before) == ProjectionRendererPolicy.DIRECT_REFUSED) {
+            refuseHotspotDirect("the question went unanswered in ${before + 1} sessions")
+        } else {
+            AppLog.w(
+                "AapProjectionActivity: the direct-path question went unanswered (${before + 1} of " +
+                    "${ProjectionRendererPolicy.UNANSWERED_BEFORE_GIVING_UP}); the rest of this session is " +
+                    "drawn through ${settings.viewMode}, and the next one asks again."
+            )
+            hotspotDirectSatOut = true
+            dismissRendererConfirmBanner()
+            recreateProjectionView()
+        }
+    }
+
+    private fun answerHotspotDirect(why: String) {
+        settings.hotspotDirectDisplay = ProjectionRendererPolicy.DIRECT_CONFIRMED
+        AppLog.i("AapProjectionActivity: app hotspot direct display path kept: $why.")
+        dismissRendererConfirmBanner()
+    }
+
+    /** Back to the stored backend for app-hotspot sessions, now and from here on. */
+    private fun refuseHotspotDirect(why: String) {
+        settings.hotspotDirectDisplay = ProjectionRendererPolicy.DIRECT_REFUSED
+        AppLog.w("AapProjectionActivity: app hotspot direct display path given up ($why); drawing through ${settings.viewMode} again.")
+        ToastUtils.showToast(this, getString(R.string.renderer_switched_to, "TextureView"), Toast.LENGTH_SHORT)
+        dismissRendererConfirmBanner()
+        recreateProjectionView()
+    }
+
     private fun maybeRecoverFromDisplayStall() {
         if (!::projectionView.isInitialized) return
         if (overlayState != OverlayState.HIDDEN) return
@@ -641,7 +724,11 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
      *   produce one indistinguishable line. A round saw the banner with `pendingRendererConfirm`
      *   persisted false and had to reason out which path had armed it.
      */
-    private fun showRendererConfirmBanner(reason: String) {
+    private fun showRendererConfirmBanner(
+        reason: String,
+        onYes: (() -> Unit)? = null,
+        onSwitch: (() -> Unit)? = null,
+    ) {
         runOnUiThread {
             if (rendererBanner != null || rendererConfirmResolved) return@runOnUiThread
             val container = findViewById<FrameLayout>(R.id.container) ?: return@runOnUiThread
@@ -669,14 +756,18 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             val yes = Button(this).apply {
                 text = getString(R.string.renderer_confirm_yes)
                 setOnClickListener {
-                    settings.pendingRendererConfirm = false
-                    rendererConfirmResolved = true
-                    dismissRendererConfirmBanner()
+                    if (onYes != null) {
+                        onYes()
+                    } else {
+                        settings.pendingRendererConfirm = false
+                        rendererConfirmResolved = true
+                        dismissRendererConfirmBanner()
+                    }
                 }
             }
             val switch = Button(this).apply {
                 text = getString(R.string.renderer_confirm_switch)
-                setOnClickListener { cycleRenderer() }
+                setOnClickListener { if (onSwitch != null) onSwitch() else cycleRenderer() }
             }
             bar.addView(label)
             bar.addView(yes)
@@ -700,12 +791,19 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         runOnUiThread {
             rendererBanner?.let { (it.parent as? FrameLayout)?.removeView(it) }
             rendererBanner = null
+            hotspotDirectAskedAtMs = 0L
         }
     }
 
     /** Rotate the rendering backend live (TextureView -> SurfaceView -> GLES) and rebuild, so the
      * user can find one that draws. Clears any stall-recovery override so the manual choice wins. */
     private fun cycleRenderer() {
+        // On the app hotspot's direct path the stored choice is not what is on screen, so cycling
+        // from it would land on the same SurfaceView and store it for the cable too.
+        if (hotspotDirectActive && forcedViewModeOverride == null) {
+            refuseHotspotDirect("Switch renderer was pressed")
+            return
+        }
         val order = listOf(Settings.ViewMode.TEXTURE, Settings.ViewMode.SURFACE, Settings.ViewMode.GLES)
         val current = forcedViewModeOverride ?: settings.viewMode
         val next = order[(order.indexOf(current).coerceAtLeast(0) + 1) % order.size]
@@ -871,6 +969,30 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                                 com.andrerinas.openheadunit.hud.ClusterMapScreen.show(this@AapProjectionActivity)
                             }
 
+                            // A session that arrived over another route than the one this
+                            // view was built for (the screen can outlive a session): the app
+                            // hotspot draws through its own backend. The new view's surface
+                            // starts the reading, exactly as on a first start.
+                            hotspotDirectSatOut = false
+                            if (forcedViewModeOverride == null && wantsHotspotDirect() != hotspotDirectActive) {
+                                AppLog.i("AapProjectionActivity: this session's route is drawn through another backend; rebuilding the view.")
+                                recreateProjectionView()
+                            }
+                            // The direct path's question and its 30 s take-back run on the
+                            // reconnecting watchdog, and the drop before this session took that off
+                            // the handler with everything else (the Disconnected branch above).
+                            // onResume is the only other place that starts it. The service reopens
+                            // this screen for every session, which normally passes there; this is
+                            // for a reconnect where that launch does not arrive. Only while the
+                            // screen is showing: away from it the watchdog has never run, and the
+                            // question would count 30 s nobody could answer in. Every other
+                            // session keeps what it had.
+                            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                                forcedViewModeOverride == null && wantsHotspotDirect()) {
+                                watchdogHandler.removeCallbacks(reconnectingWatchdog)
+                                watchdogHandler.postDelayed(reconnectingWatchdog, 5000)
+                            }
+
                             // Handshake done. If the surface is already ready (e.g. reconnect
                             // while the activity is in the foreground), start reading immediately.
                             // If not, onSurfaceChanged() will call startReading() when the surface
@@ -1028,6 +1150,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.postDelayed(watchdogRunnable, 2000)
         watchdogHandler.postDelayed(videoWatchdogRunnable, 3000)
         watchdogHandler.postDelayed(reconnectingWatchdog, 5000)
+        // A question that was up while this screen was away could not be answered: its 30 s start
+        // again now, instead of counting the absence as silence.
+        if (hotspotDirectAskedAtMs != 0L) hotspotDirectAskedAtMs = SystemClock.elapsedRealtime()
         // Back in front: the window may have changed shape while this was away.
         scheduleShapeCheck()
 
@@ -1570,6 +1695,19 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         AppLog.i("[UI_DEBUG] [AapProjectionActivity] onSurfaceChanged. Actual surface dimensions: width=$width, height=$height")
         isSurfaceSet = true
 
+        // The direct path hands the compositor one frame per refresh (RefreshSpacedPacer). A
+        // compositor that takes a 30 fps picture as a reason to compose only 30 times a second
+        // (Android 14 and later do; measured on the API 36 emulator) would find two frames in one
+        // of its turns again and drop one. Saying the surface wants the panel's own rate keeps it
+        // composing every refresh. Nothing changes on a panel with one rate under Android 12.
+        if (hotspotDirectActive && Build.VERSION.SDK_INT >= 30 && surface.isValid) {
+            try {
+                surface.setFrameRate(settings.displayRefreshRate, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+            } catch (e: Exception) {
+                AppLog.w("AapProjectionActivity: the surface did not take the panel's frame rate: ${e.message}")
+            }
+        }
+
         videoDecoder.setSurface(surface)
         // A surface arriving inside a cycle's own gap must not strand the pending gain.
         settleFocusCycle()
@@ -1934,6 +2072,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
     override fun onDestroy() {
         bydFullscreen.release()
+        // The decoder outlives this screen; without a screen there is no direct path to pace for.
+        // A screen opened after this one has already built its view, and what it said stands.
+        SessionProjectionBackend.screenGone(backendToken)
         super.onDestroy()
         if (isFinishReceiverRegistered) {
             unregisterReceiver(finishReceiver)
@@ -2015,12 +2156,20 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         val displayMetrics = resources.displayMetrics
 
         // forcedViewModeOverride is set by the display-stall recovery to pin SurfaceView for the
-        // rest of the session (issue #650); otherwise honor the user's chosen viewMode.
-        val mode = forcedViewModeOverride ?: settings.viewMode
+        // rest of the session (issue #650); otherwise honor the user's chosen viewMode, except
+        // that a session over the app hotspot is drawn through SurfaceView (see
+        // ProjectionRendererPolicy.forSession). The stored choice is not written.
+        hotspotDirectActive = forcedViewModeOverride == null && wantsHotspotDirect()
+        SessionProjectionBackend.viewBuilt(backendToken, hotspotDirectActive)
+        // A question still up belongs to the direct path; on any other backend it has no subject.
+        if (!hotspotDirectActive && hotspotDirectAskedAtMs != 0L) dismissRendererConfirmBanner()
+        val mode = forcedViewModeOverride
+            ?: if (hotspotDirectActive) Settings.ViewMode.SURFACE else settings.viewMode
         AppLog.i(
             "Projection backend: viewMode=$mode override=${forcedViewModeOverride != null} " +
                 "SoC=${Build.HARDWARE} board=${Build.BOARD} mfr=${Build.MANUFACTURER} " +
-                "model=${Build.MODEL} API=${Build.VERSION.SDK_INT}"
+                "model=${Build.MODEL} API=${Build.VERSION.SDK_INT}" +
+                (if (hotspotDirectActive) " appHotspotDirect=true stored=${settings.viewMode}" else "")
         )
 
         if (mode == Settings.ViewMode.TEXTURE) {

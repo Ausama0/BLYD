@@ -4,11 +4,13 @@
     <string name="app_hotspot_option">App hotspot (experimental)</string>
     <string name="app_hotspot_option_short">App hotspot</string>
     <string name="app_hotspot_hint">BLYD starts its own private Wi-Fi network. Use it when the car\'s hotspot is locked and Wi-Fi Direct doesn\'t connect. Keep BLYD open while connecting.</string>
-    <string name="app_hotspot_settings_hint">Experimental. BLYD starts its own private Wi-Fi network. Use it when the car\'s hotspot is locked and Wi-Fi Direct doesn\'t connect. Keep BLYD open on screen while connecting. If the network runs on 2.4 GHz, the picture is limited to 720p at 30 fps.</string>
-    <string name="app_hotspot_instructions">Allow Location and Nearby devices when asked, and keep Location on. Keep BLYD open on screen while the phone connects: Android may refuse to start the hotspot while BLYD is in the background. If the network runs on 2.4 GHz, the picture is limited to 720p at 30 fps.</string>
+    <string name="app_hotspot_settings_hint">Experimental. BLYD starts its own private Wi-Fi network. Use it when the car\'s hotspot is locked and Wi-Fi Direct doesn\'t connect. Keep BLYD open on screen while connecting. If the network runs on 2.4 GHz, the picture is limited to 720p.</string>
+    <string name="app_hotspot_instructions">Allow Location and Nearby devices when asked, and keep Location on. Keep BLYD open on screen while the phone connects: Android may refuse to start the hotspot while BLYD is in the background. If the network runs on 2.4 GHz, the picture is limited to 720p.</string>
     <string name="app_hotspot_toast_needs_android_8">BLYD\'s hotspot needs Android 8 or later. Choose Wi-Fi Direct instead.</string>
     <string name="app_hotspot_toast_permission">BLYD\'s hotspot needs Location and Nearby devices allowed, and Location turned on.</string>
     <string name="app_hotspot_toast_blocked">This car blocks hotspots, including BLYD\'s own. Choose Wi-Fi Direct instead.</string>
     <string name="app_hotspot_toast_unsupported">BLYD\'s hotspot on this car uses a security type Android Auto cannot be told about. Choose Wi-Fi Direct instead.</string>
     <string name="app_hotspot_toast_gave_up">BLYD\'s hotspot could not start. Keep BLYD open and press Connect to try again, or choose Wi-Fi Direct.</string>
+    <string name="app_hotspot_boost">Faster app hotspot</string>
+    <string name="app_hotspot_boost_description">Connects about 3 seconds sooner, sends the picture straight to the display and offers the phone 60 fps. BLYD goes back by itself if any of this doesn\'t work on your car. Turn it off to get exactly what BLYD 1.0.6 did.</string>
 </resources>

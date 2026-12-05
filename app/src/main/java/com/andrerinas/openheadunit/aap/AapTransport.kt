@@ -86,7 +86,15 @@ class AapTransport(
             send(VideoFocusEvent(gain = true, unsolicited = true, channel = Channel.ID_CLUSTER_VID))
         }
     }
-    private val clusterVideoUsed: Boolean get() = settings.clusterMapEnabled
+    /**
+     * Whether this session told the phone about the dashboard display; null until it has answered
+     * the phone's service discovery. That answer holds for the whole session, so everything the
+     * session does about the dashboard goes by it. The switch is on the home screen and can be
+     * turned while a session is up: read live, turning it off left the dashboard window and its
+     * decoder behind when the session ended, and turning it on opened a window that no stream fed.
+     */
+    @Volatile internal var dashboardAnnounced: Boolean? = null
+    private val clusterVideoUsed: Boolean get() = dashboardAnnounced ?: settings.clusterMapEnabled
 
     /**
      * Dashboard focus is held until the main screen is streaming. Granted during the handshake, the
@@ -434,7 +442,7 @@ class AapTransport(
     init {
         micRecorder.listener = this
         aapAudio = AapAudio(audioDecoder, audioManager, settings, context)
-        aapVideo = AapVideo(videoDecoder, settings) {
+        aapVideo = AapVideo(videoDecoder, settings, measuresLink = true) {
             triggerFocusCycleRecovery(escalatable = false)
         }
 
@@ -518,6 +526,11 @@ class AapTransport(
         aapAudio.releaseAllFocus()
         aapVideo.release()
         if (clusterVideoUsed) {
+            // The end of a session is the newest part of a report's log, so what the dashboard got
+            // is said here once, next to the session summary.
+            if (dashboardAnnounced == true) {
+                AppLog.i("Dashboard map summary: " + com.andrerinas.openheadunit.hud.DashboardMap.Session.describe())
+            }
             clusterVideo.release()
             com.andrerinas.openheadunit.App.provide(context).clusterVideoDecoder.stop("session ended")
             // The dashboard window can outlive DiAuto's screen, so the session closes it.
@@ -525,6 +538,14 @@ class AapTransport(
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     com.andrerinas.openheadunit.hud.ClusterMapScreen.dismiss()
                 }
+            }
+        } else if (settings.clusterMapEnabled &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            // Turned on while this session was up. It had no dashboard stream and ClusterMapScreen
+            // opens no window for such a session, so this closes nothing; it is here so that no
+            // window can be left behind whatever order the two happened in.
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                com.andrerinas.openheadunit.hud.ClusterMapScreen.dismiss()
             }
         }
 
@@ -868,6 +889,7 @@ class AapTransport(
         if (!clusterFocusPending) return
         clusterFocusPending = false
         AppLog.i("Granting dashboard video focus")
+        com.andrerinas.openheadunit.hud.DashboardMap.Session.askedToDraw()
         send(VideoFocusEvent(gain = true, unsolicited = true, channel = Channel.ID_CLUSTER_VID))
     }
 

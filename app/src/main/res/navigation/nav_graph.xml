@@ -30,6 +30,8 @@
 
     <fragment android:id="@+id/driveSettingsFragment" android:name="com.andrerinas.openheadunit.main.DriveSettingsFragment" android:label="@string/settings" />
 
+    <fragment android:id="@+id/dashboardMapFragment" android:name="com.andrerinas.openheadunit.main.DashboardMapFragment" android:label="@string/dashboard_map_title" />
+
     <fragment
         android:id="@+id/settingsFragment"
         android:name="com.andrerinas.openheadunit.main.SettingsFragment"
@@ -101,6 +103,13 @@
         <action
             android:id="@+id/action_settingsFragment_to_micSettingsFragment"
             app:destination="@id/micSettingsFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_settingsFragment_to_dashboardMapFragment"
+            app:destination="@id/dashboardMapFragment"
             app:enterAnim="@anim/slide_in_right"
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"

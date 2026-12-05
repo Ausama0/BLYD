@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_map_title">Map behind the wheel</string>
+    <string name="dashboard_map_description">Shows the map of your navigation app (Google Maps, Waze) on the display behind the steering wheel. Works the same with USB and wireless.</string>
+    <string name="dashboard_map_on">On: for USB and wireless</string>
+    <string name="dashboard_map_off">Off: the map stays on the main screen</string>
+    <string name="dashboard_map_next">On from the next connection</string>
+    <string name="dashboard_map_reconnect">Reconnect your phone to show the map behind the wheel.</string>
+    <string name="dashboard_map_hub_hint">Your navigation map on the display behind the steering wheel.</string>
+    <string name="dashboard_map_help">The map of Google Maps or Waze shows on the display behind the steering wheel while your phone is connected, by USB or wirelessly.\n\n1. With the steering-wheel menu, set that display to Small or Full screen navi.\n2. Connect your phone and start a route.\n\nStill experimental: if the map does not show, save a report in Settings › Diagnostics.</string>
+    <string name="dashboard_map_options">Map options</string>
+    <string name="dashboard_map_applies_next">Changes on this page apply from the next connection.</string>
+    <string name="dashboard_map_unavailable">BLYD found no display behind the steering wheel that it can use on this head unit.</string>
+</resources>

@@ -87,9 +87,23 @@ class HeadUnitScreenConfigLinkCeilingTest {
         assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
     }
 
-    // The app hotspot's own call is left exactly as it was in 1.0.5, second session included: the
-    // owner asked for that route not to be touched. This pins it, so a change here is a decision.
-    @Test fun theAppHotspotCeilingBehavesAsItDidIn105() {
+    // Up to 1.0.6 the app hotspot's own call did not choose afresh, and its second session in one
+    // run of the app came back with a larger layout. 1.0.7 decided that: while its boost switch is
+    // on, the app hotspot's capped session is announced with renegotiate = true like the proven
+    // cap's (ServiceDiscoveryResponse). With the switch off it is announced as 1.0.6 did.
+    @Test fun theAppHotspotCeilingGivesItsSecondSessionTheSameLayout() {
+        val chosen = settings().apply { dpiPixelDensity = 240 }
+        announce(cap, chosen, renegotiate = true)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+        HeadUnitScreenConfig.endSession()
+
+        announce(cap, chosen, renegotiate = true)
+        assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+    }
+
+    // What the call without it still does, and why no capped session is announced that way now.
+    @Test fun aCeilingNotChosenAfreshLosesItsDensityOnTheSecondSession() {
         val chosen = settings().apply { dpiPixelDensity = 240 }
         announce(cap, chosen)
         assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
@@ -100,21 +114,20 @@ class HeadUnitScreenConfigLinkCeilingTest {
         assertEquals(240, HeadUnitScreenConfig.getDensityDpi())
     }
 
-    // In 1.0.5 an app hotspot session after a Wi-Fi Direct one found the ceiling changed and chose
-    // afresh. It still does, although Wi-Fi Direct now sets the same ceiling.
-    @Test fun anAppHotspotSessionAfterAWifiDirectOneIsChosenAfreshAsBefore() {
+    @Test fun anAppHotspotSessionAfterAWifiDirectOneKeepsTheLayout() {
         val chosen = settings().apply { dpiPixelDensity = 240 }
         announce(cap, chosen, renegotiate = true)
         HeadUnitScreenConfig.endSession()
 
-        announce(cap, chosen)
+        announce(cap, chosen, renegotiate = true)
         assertEquals(Res._1280x720, HeadUnitScreenConfig.negotiatedResolutionType)
         assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
         HeadUnitScreenConfig.endSession()
 
-        // And a Wi-Fi Direct session after an app hotspot one gets the first session's density too.
-        announce(cap, chosen, renegotiate = true)
-        assertEquals(160, HeadUnitScreenConfig.getDensityDpi())
+        // And a session with no ceiling after it (the cable) is back to the full picture.
+        announce(null, chosen)
+        assertEquals(Res._1920x1080, HeadUnitScreenConfig.negotiatedResolutionType)
+        assertEquals(240, HeadUnitScreenConfig.getDensityDpi())
     }
 
     @Test fun withoutACeilingNothingChanges() {

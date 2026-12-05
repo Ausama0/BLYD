@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_map_title">الخريطة خلف المقود</string>
+    <string name="dashboard_map_description">تعرض خريطة تطبيق الملاحة (خرائط Google أو Waze) على لوحة العدادات خلف المقود. تعمل بالطريقة نفسها مع USB ومع الاتصال اللاسلكي.</string>
+    <string name="dashboard_map_on">مفعّلة: مع USB واللاسلكي</string>
+    <string name="dashboard_map_off">متوقفة: تبقى الخريطة على الشاشة الرئيسية</string>
+    <string name="dashboard_map_next">مفعّلة ابتداءً من الاتصال التالي</string>
+    <string name="dashboard_map_reconnect">أعد توصيل هاتفك لإظهار الخريطة خلف المقود.</string>
+    <string name="dashboard_map_hub_hint">خريطة الملاحة على لوحة العدادات خلف المقود.</string>
+    <string name="dashboard_map_help">تظهر خريطة «خرائط Google» أو Waze على لوحة العدادات خلف المقود ما دام هاتفك متصلًا، عبر USB أو لاسلكيًا.\n\n1. من قائمة المقود، اضبط لوحة العدادات على وضع الملاحة الصغير أو الكامل.\n2. وصّل هاتفك وابدأ مسارًا.\n\nما زالت الميزة تجريبية: إذا لم تظهر الخريطة، احفظ تقريرًا من «الإعدادات» ثم «التشخيص».</string>
+    <string name="dashboard_map_options">خيارات الخريطة</string>
+    <string name="dashboard_map_applies_next">تُطبَّق تغييرات هذه الصفحة ابتداءً من الاتصال التالي.</string>
+    <string name="dashboard_map_unavailable">لم يجد BLYD في هذه الوحدة لوحة عدادات يمكنه عرض الخريطة عليها.</string>
+</resources>

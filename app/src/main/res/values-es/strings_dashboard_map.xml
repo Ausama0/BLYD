@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_map_title">Mapa tras el volante</string>
+    <string name="dashboard_map_description">Muestra el mapa de tu app de navegación (Google Maps, Waze) en el cuadro de instrumentos, detrás del volante. Funciona igual por USB y de forma inalámbrica.</string>
+    <string name="dashboard_map_on">Activado: por USB e inalámbrico</string>
+    <string name="dashboard_map_off">Desactivado: el mapa se queda en la pantalla principal</string>
+    <string name="dashboard_map_next">Activado desde la próxima conexión</string>
+    <string name="dashboard_map_reconnect">Vuelve a conectar el teléfono para ver el mapa tras el volante.</string>
+    <string name="dashboard_map_hub_hint">Tu mapa de navegación en el cuadro de instrumentos, detrás del volante.</string>
+    <string name="dashboard_map_help">El mapa de Google Maps o Waze se muestra en el cuadro de instrumentos mientras el teléfono está conectado, por USB o de forma inalámbrica.\n\n1. Con el menú del volante, pon el cuadro en navegación pequeña o a pantalla completa.\n2. Conecta el teléfono e inicia una ruta.\n\nAún es experimental: si el mapa no aparece, guarda un informe en Ajustes › Diagnóstico.</string>
+    <string name="dashboard_map_options">Opciones del mapa</string>
+    <string name="dashboard_map_applies_next">Los cambios de esta página se aplican desde la próxima conexión.</string>
+    <string name="dashboard_map_unavailable">BLYD no ha encontrado en esta unidad un cuadro de instrumentos que pueda usar.</string>
+</resources>

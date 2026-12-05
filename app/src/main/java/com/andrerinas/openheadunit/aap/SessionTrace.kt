@@ -30,6 +30,17 @@ object SessionTrace {
     private var carSensors: String? = null
     private var cause: String? = null
     private var phoneEnded = false
+    private var videoBase: String? = null
+    private var offeredRates: List<Int> = emptyList()
+    private var appHotspotOffer = false
+    private var chosenIndex: Int? = null
+
+    /**
+     * The lateness of this session's main-screen frames ([LinkLateness]), from its first frame to
+     * its last. Fed by AapVideo, read by the decoder's throughput line and by the summary.
+     */
+    @Volatile var link: LinkLateness? = null
+        private set
 
     /** A session's link is up (TCP accepted, or USB opened). */
     fun begin(route: String, wireless: Boolean) = synchronized(lock) {
@@ -46,6 +57,11 @@ object SessionTrace {
         carSensors = null
         cause = null
         phoneEnded = false
+        videoBase = null
+        offeredRates = emptyList()
+        appHotspotOffer = false
+        chosenIndex = null
+        link = LinkLateness()
     }
 
     /** How far the session got, in order: "secure link", "service discovery". */
@@ -63,12 +79,43 @@ object SessionTrace {
     fun video(
         hevc: Boolean, width: Int, height: Int, fps: Int,
         fallbackRoute: String? = null, cappedByFallback: Boolean = false,
+        frameRates: List<Int> = listOf(fps), appHotspot: Boolean = false,
     ) = synchronized(lock) {
         if (!open) return
-        video = "${if (hevc) "H.265" else "H.264"} ${width}x$height $fps fps"
-        askedAboveCap = asksAboveProven(hevc, width, height, fps)
+        videoBase = "${if (hevc) "H.265" else "H.264"} ${width}x$height"
+        offeredRates = frameRates
+        appHotspotOffer = appHotspot
+        chosenIndex = null
+        video = describeVideo(videoBase!!, frameRates, null)
+        askedAboveCap = asksAboveProven(hevc, width, height, frameRates.maxOrNull() ?: fps)
         this.fallbackRoute = fallbackRoute
         this.cappedByFallback = cappedByFallback
+    }
+
+    /** The phone started video with the offer at [index] (Media Start on the main screen). */
+    fun videoChosen(index: Int) = synchronized(lock) {
+        if (!open) return
+        val base = videoBase ?: return
+        chosenIndex = index
+        video = describeVideo(base, offeredRates, index)
+    }
+
+    /** How many pictures the phone was offered on the main screen; AapControl lists that many. */
+    fun offeredVideoConfigs(): Int = synchronized(lock) { if (open) offeredRates.size.coerceAtLeast(1) else 1 }
+
+    /** The frame rate the phone started, or null before it has. */
+    fun chosenFrameRate(): Int? = synchronized(lock) { chosenIndex?.let { offeredRates.getOrNull(it) } }
+
+    /**
+     * Pure. One offer reads as it always did ("H.264 1280x720 30 fps"); several name what the phone
+     * took once it has ("H.264 1280x720 60 fps (the phone's pick of 60/30)").
+     */
+    fun describeVideo(base: String, frameRates: List<Int>, chosenIndex: Int?): String {
+        if (frameRates.size <= 1) return "$base ${frameRates.firstOrNull() ?: 0} fps"
+        val offered = frameRates.joinToString("/")
+        val chosen = chosenIndex?.let { frameRates.getOrNull(it) }
+            ?: return "$base offered at $offered fps"
+        return "$base $chosen fps (the phone's pick of $offered)"
     }
 
     /** Pure: more than the one picture that has held on a 2.4 GHz link (H.264, 720p, 30 fps). */
@@ -95,11 +142,19 @@ object SessionTrace {
         var refused = false
         var fallbackKey: String? = null
         var byFallback = false
+        var hotspot = false
+        var offeredFull = false
+        var chosenFps: Int? = null
+        var linkStats: LinkLateness.Stats? = null
         val line = synchronized(lock) {
             if (!open) return
             open = false
             fallbackKey = fallbackRoute
             byFallback = cappedByFallback
+            hotspot = appHotspotOffer
+            offeredFull = offeredRates.size > 1
+            chosenFps = chosenIndex?.let { offeredRates.getOrNull(it) }
+            linkStats = link?.session()
             val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000
             refused = WirelessVideoFallback.isRefusal(
                 wireless = wireless, askedAboveCap = askedAboveCap, reachedDiscovery = reachedDiscovery,
@@ -113,10 +168,12 @@ object SessionTrace {
                 carSensors = carSensors,
                 cause = cause,
                 framesShown = framesShown,
+                link = linkStats?.let { LinkLateness.describe(it, seconds) }.orEmpty(),
             )
         }
         if (framesShown > 0) AppLog.i(line) else AppLog.w(line)
         WirelessVideoFallback.sessionEnded(fallbackKey, refused, byFallback, framesShown)
+        HotspotPicturePolicy.sessionEnded(hotspot, offeredFull, chosenFps, refused, framesShown, linkStats)
     }
 
     /** Pure, so it is unit-tested. */
@@ -128,7 +185,9 @@ object SessionTrace {
         carSensors: String?,
         cause: String?,
         framesShown: Long,
+        link: String = "",
     ): String = // The cause first: the QR report cuts long lines from the end.
         "Session summary: ended by ${cause ?: "unknown"} after ${seconds}s; $route; got to $reached; " +
-            "video ${video ?: "not asked"}; car sensors ${carSensors ?: "not asked"}; frames $framesShown."
+            "video ${video ?: "not asked"}; car sensors ${carSensors ?: "not asked"}; frames $framesShown" +
+            (if (link.isEmpty()) "." else "; $link.")
 }

@@ -169,6 +169,8 @@ internal object BydDashboardHudReport {
     private fun dashboardMap(context: Context): List<String> {
         val settings = Settings(context)
         val lines = mutableListOf("setting on=${settings.clusterMapEnabled}")
+        // The switch can be turned at any time; a connection goes by what it told the phone when it began.
+        lines += "last connection: ${DashboardMap.Session.describe()}"
         if (Build.VERSION.SDK_INT >= 21) {
             val display = ClusterMapScreen.findDisplay(context)
             lines += "display the map would use now=${display?.let { "${it.displayId}:${it.name}" } ?: "none"}"

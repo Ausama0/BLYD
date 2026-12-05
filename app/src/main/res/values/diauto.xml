@@ -3,7 +3,10 @@
     <color name="da_background">#00092E</color>
     <color name="da_surface">#0B1A52</color>
     <color name="da_border">#22337A</color>
-    <color name="da_accent">#5BE3A3</color>
+    <!-- The one accent colour: a soft blue from the same family as the navy background (BLYD 1.0.7;
+         it was a mint green before). Dark text on it and the colour itself on the navy surfaces both keep
+         a contrast above 7:1. -->
+    <color name="da_accent">#8AB4F8</color>
     <color name="da_text">#FFFFFF</color>
     <color name="bl_surface_raised">#13246A</color>
     <color name="bl_warning">#FFB547</color>

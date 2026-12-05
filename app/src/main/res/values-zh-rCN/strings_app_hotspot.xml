@@ -4,11 +4,13 @@
     <string name="app_hotspot_option">应用热点（实验）</string>
     <string name="app_hotspot_option_short">应用热点</string>
     <string name="app_hotspot_hint">BLYD 会创建自己的专用 Wi-Fi 网络。当车载热点被锁定且 Wi-Fi Direct 无法连接时使用。连接期间请保持 BLYD 打开。</string>
-    <string name="app_hotspot_settings_hint">实验功能。BLYD 会创建自己的专用 Wi-Fi 网络。当车载热点被锁定且 Wi-Fi Direct 无法连接时使用。连接期间请让 BLYD 保持在屏幕上打开。如果网络使用 2.4 GHz，画面将限制为 720p、30 fps。</string>
-    <string name="app_hotspot_instructions">出现提示时请允许位置信息和附近设备权限，并保持定位开启。手机连接期间请让 BLYD 保持在屏幕上打开：BLYD 在后台时，Android 可能拒绝启动热点。如果网络使用 2.4 GHz，画面将限制为 720p、30 fps。</string>
+    <string name="app_hotspot_settings_hint">实验功能。BLYD 会创建自己的专用 Wi-Fi 网络。当车载热点被锁定且 Wi-Fi Direct 无法连接时使用。连接期间请让 BLYD 保持在屏幕上打开。如果网络使用 2.4 GHz，画面将限制为 720p。</string>
+    <string name="app_hotspot_instructions">出现提示时请允许位置信息和附近设备权限，并保持定位开启。手机连接期间请让 BLYD 保持在屏幕上打开：BLYD 在后台时，Android 可能拒绝启动热点。如果网络使用 2.4 GHz，画面将限制为 720p。</string>
     <string name="app_hotspot_toast_needs_android_8">BLYD 热点需要 Android 8 或更高版本。请改选 Wi-Fi Direct。</string>
     <string name="app_hotspot_toast_permission">BLYD 热点需要允许位置信息和附近设备权限，并开启定位。</string>
     <string name="app_hotspot_toast_blocked">此车辆会阻止热点，包括 BLYD 自身的热点。请改选 Wi-Fi Direct。</string>
     <string name="app_hotspot_toast_unsupported">在此车辆上，BLYD 热点使用的安全类型无法告知 Android Auto。请改选 Wi-Fi Direct。</string>
     <string name="app_hotspot_toast_gave_up">BLYD 热点无法启动。请保持 BLYD 打开并点击连接重试，或选择 Wi-Fi Direct。</string>
+    <string name="app_hotspot_boost">更快的应用热点</string>
+    <string name="app_hotspot_boost_description">连接快约 3 秒，画面直接送到显示屏，并向手机提供 60 fps。如果其中任何一项在您的车上不起作用，BLYD 会自动恢复。关闭后与 BLYD 1.0.6 的行为完全相同。</string>
 </resources>

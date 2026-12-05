@@ -15,14 +15,14 @@
     <color name="black_overlay">#66000000</color>
     
     <color name="setting_background_color">#0B1A52</color>
-    <color name="brand_teal">#5BE3A3</color>
+    <color name="brand_teal">@color/da_accent</color>
     <color name="divider_color">#2EFFFFFF</color>
     <color name="adaptive_text_color">#FFFFFF</color>
 
     <color name="text_shadow">@android:color/transparent</color>
     <color name="extreme_dark_background">#000000</color>
     <color name="splash_text_white">#FFFFFF</color>
-    <color name="splash_text_revived">#5BE3A3</color>
+    <color name="splash_text_revived">@color/da_accent</color>
 
     <!-- Custom Menu Colors -->
     <color name="color_projection_blue">#00092E</color>

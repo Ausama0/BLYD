@@ -128,6 +128,25 @@ internal object WirelessSetupProbe {
             com.andrerinas.openheadunit.aap.WirelessVideoFallback.attach(context)
             com.andrerinas.openheadunit.aap.WirelessVideoFallback.describe()
         },
+        // BLYD 1.0.7: the app hotspot's faster connection, direct display path and 60 fps offer,
+        // and what each of them has learned on this unit.
+        read("App hotspot boost") {
+            com.andrerinas.openheadunit.aap.HotspotPicturePolicy.attach(context)
+            val learned = settings.hotspotQuickLearned
+            val pace = com.andrerinas.openheadunit.aap.HandoffPace.choose(
+                appHotspot = true, boost = settings.appHotspotBoost, learned = learned,
+                nowMs = System.currentTimeMillis(),
+            )
+            val direct = when (settings.hotspotDirectDisplay) {
+                com.andrerinas.openheadunit.view.ProjectionRendererPolicy.DIRECT_CONFIRMED -> "confirmed"
+                com.andrerinas.openheadunit.view.ProjectionRendererPolicy.DIRECT_REFUSED -> "given up (shows nothing)"
+                else -> "not answered yet (${settings.hotspotDirectUnanswered} sessions)"
+            }
+            "${if (settings.appHotspotBoost) "on" else "off"}; pace ${pace.label} " +
+                "(${learned.strikes} quick misses the steady pace made good, quick pace " +
+                "${if (learned.proven) "has landed" else "has not landed yet"} on this car); direct display $direct; " +
+                "picture ${com.andrerinas.openheadunit.aap.HotspotPicturePolicy.describe()}"
+        },
     )
 
     private fun permissionLines(context: Context): List<String> {

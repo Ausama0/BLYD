@@ -19,7 +19,9 @@ class AppComponent(private val app: App) {
 
     /** Decodes the instrument-cluster (dashboard) stream; created only if a session uses one. */
     val clusterVideoDecoder: VideoDecoder by lazy {
-        VideoDecoder(settings, DeviceMemoryProfile.readWithOverride(app, settings.debugForceMemoryProfile))
+        VideoDecoder(
+            settings, DeviceMemoryProfile.readWithOverride(app, settings.debugForceMemoryProfile), mainPicture = false
+        )
     }
 
     val notificationManager: NotificationManager

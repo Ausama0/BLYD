@@ -440,7 +440,7 @@ class LocalHotspotCredentialsProvider(private val context: Context, private val 
                                 )
                                 AppLog.i("LocalHotspot: ready on ${candidate.name} band=${band.label}" +
                                     (liveMhz?.let { " ($it MHz)" } ?: "") + "; " +
-                                    (if (band == Band.GHZ_5) "full video" else "a session on it is asked for at most 720p / 30 fps") +
+                                    (if (band == Band.GHZ_5) "full video" else "a session on it is asked for at most 720p") +
                                     "; no upstream internet required")
                                 publish()
                             }

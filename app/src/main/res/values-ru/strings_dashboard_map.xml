@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_map_title">Карта за рулём</string>
+    <string name="dashboard_map_description">Показывает карту навигационного приложения (Google Карты, Waze) на приборной панели за рулём. Работает одинаково по USB и по беспроводной связи.</string>
+    <string name="dashboard_map_on">Вкл.: по USB и без провода</string>
+    <string name="dashboard_map_off">Выкл.: карта остаётся на главном экране</string>
+    <string name="dashboard_map_next">Вкл. со следующего подключения</string>
+    <string name="dashboard_map_reconnect">Переподключите телефон, чтобы показать карту за рулём.</string>
+    <string name="dashboard_map_hub_hint">Навигационная карта на приборной панели за рулём.</string>
+    <string name="dashboard_map_help">Карта Google Карт или Waze показывается на приборной панели, пока телефон подключён, по USB или без провода.\n\n1. Через меню на руле включите на приборной панели малый или полноэкранный режим навигации.\n2. Подключите телефон и начните маршрут.\n\nФункция пока экспериментальная: если карта не появилась, сохраните отчёт в разделе «Настройки» › «Диагностика».</string>
+    <string name="dashboard_map_options">Параметры карты</string>
+    <string name="dashboard_map_applies_next">Изменения на этой странице применяются со следующего подключения.</string>
+    <string name="dashboard_map_unavailable">BLYD не нашёл на этом устройстве приборную панель, на которой можно показать карту.</string>
+</resources>

@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.aap.BluetoothWakePolicy
+import com.andrerinas.openheadunit.aap.HandoffPace
 import com.andrerinas.openheadunit.aap.HandsFreeWakeEscalationPolicy
 import com.andrerinas.openheadunit.aap.HfpServiceRecordPolicy
 import com.andrerinas.openheadunit.aap.NativeAaWakeDamagePolicy
@@ -49,6 +50,13 @@ class NativeAaHandshakeManager(
 ) {
     companion object {
         private val AA_UUID = UUID.fromString("4de17a00-52cb-11e6-bdf4-0800200c9a66")
+
+        /**
+         * The network whose Wi-Fi details were last handed to a phone. Kept for the life of the
+         * process, not of one manager: the app hotspot outlives a re-arming, and a phone that is
+         * still on it must get the full pause before the details (HandoffPace.detailsDelayMs).
+         */
+        @Volatile private var detailsHandedOverForSsid: String? = null
         private val HFP_UUID = UUID.fromString("0000111e-0000-1000-8000-00805f9b34fb")
         // The phone-wake targets, and the rules for when a poke may run at all, live in
         // BluetoothWakePolicy — one of those records is also the one a phone call rides on.
@@ -1118,6 +1126,57 @@ class NativeAaHandshakeManager(
         }
     }
 
+    /** The pace of the Bluetooth half for the route in use (HandoffPace): quick on the app hotspot. */
+    /** The app hotspot with its "Faster app hotspot" switch on: the only place 1.0.7 behaves differently from 1.0.6. */
+    private fun appHotspotBoosted(): Boolean = settings.appHotspotBoost &&
+        NativeTransport.fromSetting(settings.nativeApTransport) == NativeTransport.LOCAL_HOTSPOT
+
+    private fun handoffPace(): HandoffPace.Pace = HandoffPace.choose(
+        appHotspot = NativeTransport.fromSetting(settings.nativeApTransport) == NativeTransport.LOCAL_HOTSPOT,
+        boost = settings.appHotspotBoost,
+        learned = settings.hotspotQuickLearned,
+        nowMs = System.currentTimeMillis(),
+    )
+
+    /**
+     * Keeps or takes back the quick pace after one attempt (HandoffPace.after). Only a quick
+     * attempt, and the steady one that stands in for it after a miss, change anything.
+     */
+    private fun notePaceOutcome(pace: HandoffPace.Pace, detailsSent: Boolean, landed: Boolean) {
+        val before = settings.hotspotQuickLearned
+        val after = HandoffPace.after(pace, detailsSent, landed, before, System.currentTimeMillis()) ?: return
+        if (after != before) settings.hotspotQuickLearned = after
+        when {
+            pace.quick && !landed -> AppLog.w(
+                "NativeAA: a quick app-hotspot handoff got no session. The next attempt takes the steady pace " +
+                    "(2 s before the wake, 1 s before the Wi-Fi details): if that one lands, the quick pace was at fault."
+            )
+            pace.quick -> if (!before.proven) {
+                AppLog.i("NativeAA: the quick app-hotspot pace landed for the first time on this car.")
+            } else if (before.strikes > 0) {
+                AppLog.i("NativeAA: the quick app-hotspot pace landed again; its earlier misses are cleared.")
+            }
+            after.strikes > before.strikes -> {
+                val keepDays = HandoffPace.steadyForMs(after) / 86_400_000
+                if (keepDays > 0) AppLog.w(
+                    "NativeAA: the steady pace landed right after a quick miss (strike ${after.strikes}). The app " +
+                        "hotspot keeps the steady pace for $keepDays days, then tries the quick one once more."
+                ) else AppLog.i(
+                    "NativeAA: the steady pace landed right after a quick miss (strike ${after.strikes} of " +
+                        "${HandoffPace.strikesAllowed(after.proven)}; the quick pace has worked on this car, so it stays for now)."
+                )
+            }
+            landed -> AppLog.i(
+                "NativeAA: a steady attempt landed, but not straight after the quick miss: nothing is held " +
+                    "against the quick pace, and the next connection takes it again."
+            )
+            else -> AppLog.i(
+                "NativeAA: the steady attempt after a quick miss got no session either, so the pace was not the " +
+                    "reason. The steady pace stays until a session lands; nothing is held against the quick one."
+            )
+        }
+    }
+
     /**
      * Wakes up the phone by attempting a brief connection to an HFP/HSP profile, signaling it
      * to start looking for the head unit. Retried every 15s (matching the retry cadence of both
@@ -1164,9 +1223,13 @@ class NativeAaHandshakeManager(
         lastPokeTriggerCredentials = pokeKey
 
         pokeJob?.cancel()
+        // The app hotspot's network is up before this is called, so its first wake does not wait
+        // the 2 s the other routes do (HandoffPace).
+        val pace = handoffPace()
         pokeJob = scope.launch(Dispatchers.IO + CoroutineName("NativeAa-Wakeup")) {
-            AppLog.d("NativeAA: triggerPoke() delay starting (2s)...")
-            delay(2000) // Small safety delay before connecting
+            if (pace.quick) AppLog.i("NativeAA: app hotspot, quick pace: first wake in ${pace.firstWakeDelayMs}ms.")
+            else AppLog.d("NativeAA: triggerPoke() delay starting (${pace.firstWakeDelayMs}ms)...")
+            delay(pace.firstWakeDelayMs) // Small safety delay before connecting
 
             while (isRunning && isActive) {
                 val settling = isHandoffSettling()
@@ -1335,6 +1398,24 @@ class NativeAaHandshakeManager(
             }
         }
         val adapter = BluetoothHelper.getBluetoothAdapter(context) ?: return
+        // A phone that is already half way in is not woken again: the new wake would cancel the
+        // one in progress, closing the hands-free link the phone is watching, and open another on
+        // the radio it is joining the Wi-Fi with. Only a young attempt is protected, so Connect
+        // stays the way out of a stuck one (HandoffPace.wakeWouldInterrupt). On the boosted app
+        // hotspot only, and never because of a cable session: everywhere else Connect wakes the
+        // phone exactly as it did in 1.0.6.
+        val now = SystemClock.elapsedRealtime()
+        val sessionUp = commManager.isConnected && commManager.isWirelessSession
+        val handshakeAge = handshakeStartedAt.takeIf { it != 0L }?.let { now - it }
+        val sinceDetails = lastCredentialsDeliveredAt.takeIf { it != 0L && isHandoffSettling() }?.let { now - it }
+        if (appHotspotBoosted() && HandoffPace.wakeWouldInterrupt(sessionUp, handshakeAge, sinceDetails)) {
+            AppLog.i(
+                "NativeAA: Connect asked for a wake, but the phone is already connecting " +
+                    "(session=$sessionUp, handshake=${handshakeAge ?: "-"}ms, Wi-Fi details sent=${sinceDetails ?: "-"}ms ago). " +
+                    "Leaving it alone so the wake does not cut into its Wi-Fi join."
+            )
+            return
+        }
         try {
             val device = adapter.getRemoteDevice(address)
             AppLog.i("NativeAA: Manual poke requested for ${device.name} ($address)")
@@ -1579,6 +1660,19 @@ class NativeAaHandshakeManager(
         val rxTypes = java.util.Collections.synchronizedList(mutableListOf<Int>())
         // Captured once, so a settings change mid-exchange cannot split it across two rulesets.
         val transport = NativeTransport.fromSetting(settings.nativeApTransport)
+        // The pace of this attempt, and whether its Wi-Fi details went out: together with how it
+        // ended they decide, in the finally below, whether the quick pace is kept.
+        val pace = handoffPace()
+        var detailsSent = false
+        // Recorded once per attempt, and before the wake is restarted for the retry, so that the
+        // retry is walked from its first wake at the pace this outcome chooses.
+        var paceNoted = false
+        val armedAs = listenerGeneration
+        fun notePace(landed: Boolean) {
+            if (paceNoted) return
+            paceNoted = true
+            notePaceOutcome(pace, detailsSent, landed)
+        }
         val session = WppHandshakeSession(
             settings.nativeWifiVersionExchange,
             joinedTimeoutMs = NativeHandoffPolicy.joinedTimeoutMs(
@@ -1661,8 +1755,15 @@ class NativeAaHandshakeManager(
                     }
                     WppAction.SendInfoResponse -> {
                         AppLog.i("NativeAA: Phone ready for WiFi association. Delivering credentials...")
-                        AppLog.i("NativeAA: [TX] Sending WifiInfoResponse (Type 3) with full credentials in 1000ms...")
-                        delay(1000) // [FIX] Increased delay to give phone more processing time
+                        // The quick pause is only for a network no phone can be on yet. Once a
+                        // network's details have been handed over, a phone may still be joined to
+                        // it, and the check below needs the full pause to see the session such a
+                        // phone opens by itself (HandoffPace.detailsDelayMs).
+                        val detailsDelayMs = HandoffPace.detailsDelayMs(
+                            pace, networkHandedOverBefore = detailsHandedOverForSsid == credSsid
+                        )
+                        AppLog.i("NativeAA: [TX] Sending WifiInfoResponse (Type 3) with full credentials in ${detailsDelayMs}ms...")
+                        delay(detailsDelayMs) // [FIX] Increased delay to give phone more processing time
                         // [BUG_FIX] A phone still joined to our network from the last session
                         // does not wait for these: it opens the projection session right after
                         // WifiStartRequest, inside the pause above. Credentials that arrive after
@@ -1674,6 +1775,8 @@ class NativeAaHandshakeManager(
                             AppLog.i("NativeAA: The phone opened its session before the credentials went out; not sending them.")
                         } else {
                             sendWifiSecurityResponse(output, credSsid, credPsk, credBssid, transport)
+                            detailsSent = true
+                            detailsHandedOverForSsid = credSsid
                         }
                         AppLog.i("NativeAA: Handshake completed successfully on Bluetooth side.")
                         lastCredentialsDeliveredAt = SystemClock.elapsedRealtime()
@@ -1707,6 +1810,15 @@ class NativeAaHandshakeManager(
                         AppLog.i("NativeAA: WiFi session landed. Handshake session ending, releasing Bluetooth connection.")
                         ifOwner(socket) {
                             handoffSettlingSince = 0L
+                            // A wake that is still holding its hands-free link has nothing left to
+                            // do, and that link shares the 2.4 GHz radio with the stream that is
+                            // about to start. The automatic wake already ended at Type 3; this ends
+                            // one that Connect started. On the boosted app hotspot only.
+                            if (transport == NativeTransport.LOCAL_HOTSPOT && settings.appHotspotBoost &&
+                                pokeJob?.isActive == true) {
+                                AppLog.i("NativeAA: ending the wake that was still holding its Bluetooth link.")
+                                pokeJob?.cancel()
+                            }
                             // Stop accepting new AA_UUID connections too, not just this socket —
                             // otherwise the phone's immediate reconnect-retry gets accepted,
                             // bounced (already connected), and retried again in a tight loop. See
@@ -1736,11 +1848,17 @@ class NativeAaHandshakeManager(
                             )
                         }
                     }
-                    WppAction.ResumePoke -> ifOwner(socket) {
-                        // Clear the settling stamp first: triggerPoke() refuses to start while a
-                        // handoff is settling, which is the whole point of that guard.
-                        handoffSettlingSince = 0L
-                        triggerPoke()
+                    WppAction.ResumePoke -> {
+                        // The handoff is over without a session (the phone said its join failed, or
+                        // the wait for it ran out). Said before the wake restarts: triggerPoke()
+                        // reads the pace.
+                        notePace(landed = false)
+                        ifOwner(socket) {
+                            // Clear the settling stamp first: triggerPoke() refuses to start while a
+                            // handoff is settling, which is the whole point of that guard.
+                            handoffSettlingSince = 0L
+                            triggerPoke()
+                        }
                     }
                 }
             }
@@ -1993,8 +2111,13 @@ class NativeAaHandshakeManager(
             AppLog.w(
                 "NativeAA: Attempt summary: transport=$transport, ended at stage ${session.stage} after " +
                     "${(SystemClock.elapsedRealtime() - acceptedAt) / 1000}s, we spoke=$spokeToPhone, " +
-                    "phone sent types [$received], aborted here=$abortedLocally."
+                    "phone sent types [$received], aborted here=$abortedLocally, pace=${pace.label}."
             )
+            // An attempt cut short because this manager was stopped or re-armed under it (wireless
+            // mode left or set up again, the app closing) says nothing about the pace; every other
+            // ending short of a session does.
+            val landed = session.stage == WppStage.DONE
+            if (landed || (isRunning && listenerGeneration == armedAs)) notePace(landed)
         }
     }
 

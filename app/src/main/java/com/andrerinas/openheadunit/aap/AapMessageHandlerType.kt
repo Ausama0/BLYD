@@ -53,6 +53,7 @@ internal class AapMessageHandlerType(
                 if (msgType == 0 || msgType == 1) {
                     transport.sendMediaAck(message.channel)
                 }
+                if (msgType == 0) com.andrerinas.openheadunit.hud.DashboardMap.Session.picture()
                 return
             }
         }

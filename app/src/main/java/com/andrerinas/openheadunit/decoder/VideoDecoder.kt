@@ -35,6 +35,11 @@ class VideoDecoder(
     private val memoryReading: DeviceMemoryReading = DeviceMemoryReading(
         DeviceMemoryProfile.NORMAL, totalRamMb = 0, heapLimitMb = 0, memoryClassMb = 0, systemLowRamFlag = false
     ),
+    /**
+     * The decoder of the main screen's picture. The dashboard's (false) keeps the pacing rule it
+     * had in 1.0.6 and leaves the session's link numbers to this one.
+     */
+    private val mainPicture: Boolean = true,
 ) {
     companion object {
         private const val TIMEOUT_US = 10000L
@@ -269,6 +274,10 @@ class VideoDecoder(
     @Volatile private var framesFed = 0L
     @Volatile private var framesDropped = 0L
     @Volatile private var framesRendered = 0L
+    // Arrival-to-release time of the frames shown since the last throughput line. Output thread only.
+    private var holdFrames = 0
+    private var holdTotalUs = 0L
+    private var holdMaxUs = 0L
     // Decoded frames discarded unshown to reach a newer one. Distinct from framesDropped, which
     // counts frames that never reached the decoder at all: these cost no picture quality, only
     // the motion they would have shown, and a non-zero count is the link arriving in bursts.
@@ -1742,10 +1751,22 @@ class VideoDecoder(
 
         val renderedFps = rendered * 1000 / elapsed
         val fedFps = fed * 1000 / elapsed
+        // The link's side of the same window (LinkLateness): how much it carried and how late the
+        // frames came, which "fed" cannot say. And this unit's side: from a frame being whole here
+        // to its release to the display. Appended, so tools reading the older fields still do.
+        val link = if (mainPicture) com.andrerinas.openheadunit.aap.SessionTrace.link?.takeInterval() else null
+        val linkPart = if (link != null && link.frames > 0)
+            ", link=${link.kbps(elapsed)}kbit/s late>${com.andrerinas.openheadunit.aap.LinkLateness.LATE_MS}ms=${link.late} " +
+                "meanLate=${link.meanMs}ms worstLate=${link.worstMs}ms" else ""
+        val held = holdFrames
+        val holdPart = if (held > 0) ", hold=${holdTotalUs / held / 1000}ms (max ${holdMaxUs / 1000}ms)" else ""
+        holdFrames = 0
+        holdTotalUs = 0L
+        holdMaxUs = 0L
         AppLog.i(
             "Throughput over ${elapsed}ms: rendered=$rendered (${renderedFps}fps), " +
                 "fed=$fed (${fedFps}fps), dropped=$dropped, skipped=$skipped, " +
-                "inputWait=${inputWait}ms, codec=$currentCodecName"
+                "inputWait=${inputWait}ms, codec=$currentCodecName$linkPart$holdPart"
         )
         reportBackpressure(elapsed, inputWait, dropped)
     }
@@ -1785,9 +1806,44 @@ class VideoDecoder(
      */
     private fun outputThreadLoop() {
         AppLog.i("Output thread started")
-        val pacer = if (Build.VERSION.SDK_INT >= 21 && settings.viewMode == Settings.ViewMode.SURFACE)
-            FrameReleasePacer(settings.displayRefreshRate) else null
+        // Asked of the session, not of the stored choice: an app-hotspot session is drawn through
+        // SurfaceView whatever is stored (SessionProjectionBackend).
+        val direct = mainPicture && com.andrerinas.openheadunit.view.SessionProjectionBackend.hotspotDirect
+        val surface = Build.VERSION.SDK_INT >= 21 && (direct || settings.viewMode == Settings.ViewMode.SURFACE)
+        // The app hotspot's direct path chooses per frame between keeping it back and stamping
+        // it: see DirectPathPacer for what each loses where the other does not.
+        val spaced = if (surface && direct) DirectPathPacer(settings.displayRefreshRate) else null
+        val pacer = if (surface && spaced == null) FrameReleasePacer(settings.displayRefreshRate) else null
+        val pacesFrames = pacer != null || spaced != null
+        fun sourceIntervalNs(): Long =
+            (com.andrerinas.openheadunit.aap.SessionTrace.link?.sourceIntervalUs ?: 0L) * 1000L
         fun releaseFrame(codec: MediaCodec, index: Int): Boolean {
+            if (spaced != null) {
+                val plan = spaced.plan(System.nanoTime(), sourceIntervalNs())
+                when (plan.how) {
+                    DirectPathPacer.How.SKIP -> {
+                        codec.releaseOutputBuffer(index, false)
+                        framesSkippedAtRender++
+                        return false
+                    }
+                    DirectPathPacer.How.STAMP -> {
+                        codec.releaseOutputBuffer(index, plan.targetNs)
+                        spaced.released(plan, System.nanoTime())
+                        return true
+                    }
+                    else -> {
+                        while (running) {
+                            val left = plan.targetNs - System.nanoTime()
+                            if (left <= 0L) break
+                            java.util.concurrent.locks.LockSupport.parkNanos(left)
+                        }
+                        val now = System.nanoTime()
+                        codec.releaseOutputBuffer(index, now)
+                        spaced.released(plan, now)
+                        return true
+                    }
+                }
+            }
             if (pacer == null) {
                 codec.releaseOutputBuffer(index, true)
                 return true
@@ -1848,8 +1904,14 @@ class VideoDecoder(
                     }
 
                     var alsoRendered = 0
-                    val firstToRender = if (readyCount > 2)
-                        readyCount - if (pacer != null) 2 else 1 else 0
+                    // On the app hotspot's direct path a picture slower than the panel is the one
+                    // case where the backlog does close by itself: frames go out one per refresh
+                    // and arrive one per two, so a short burst is shown whole, as a quick catch-up
+                    // (DirectPathPacer.SPARSE_KEEP).
+                    val firstToRender = if (spaced != null && spaced.sparse(sourceIntervalNs()))
+                        (readyCount - DirectPathPacer.SPARSE_KEEP).coerceAtLeast(0)
+                    else if (readyCount > 2)
+                        readyCount - if (pacesFrames) 2 else 1 else 0
                     for (i in 0 until firstToRender) {
                         currentCodec.releaseOutputBuffer(readyIndices[i], false)
                     }
@@ -1867,6 +1929,14 @@ class VideoDecoder(
 
                     if (!releaseFrame(currentCodec, renderIndex)) continue
                     lastFrameRenderedMs = SystemClock.elapsedRealtime()
+                    // How long this unit held the frame: its timestamp is its arrival, measured
+                    // from startTime, so the difference is queue plus decode. Output thread only.
+                    val heldUs = (System.nanoTime() - startTime) / 1000 - bufferInfo.presentationTimeUs
+                    if (heldUs in 0..10_000_000L) {
+                        holdFrames++
+                        holdTotalUs += heldUs
+                        if (heldUs > holdMaxUs) holdMaxUs = heldUs
+                    }
                     renderedThisSession = true
                     lastOutputMs = lastFrameRenderedMs
                     // bufferInfo carries the last successful dequeue, which is renderIndex. The

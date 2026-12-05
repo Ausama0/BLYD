@@ -4,11 +4,13 @@
     <string name="app_hotspot_option">نقطة اتصال التطبيق (تجريبية)</string>
     <string name="app_hotspot_option_short">نقطة اتصال التطبيق</string>
     <string name="app_hotspot_hint">يُنشئ BLYD شبكة Wi-Fi خاصة به. استخدمها عندما تكون نقطة اتصال السيارة مقفلة ولا يتصل Wi-Fi Direct. أبقِ BLYD مفتوحًا أثناء الاتصال.</string>
-    <string name="app_hotspot_settings_hint">تجريبية. يُنشئ BLYD شبكة Wi-Fi خاصة به. استخدمها عندما تكون نقطة اتصال السيارة مقفلة ولا يتصل Wi-Fi Direct. أبقِ BLYD مفتوحًا على الشاشة أثناء الاتصال. إذا عملت الشبكة على تردد 2.4 غيغاهرتز، تقتصر الصورة على دقة 720p بمعدل 30 إطارًا في الثانية.</string>
-    <string name="app_hotspot_instructions">اسمح بالوصول إلى الموقع والأجهزة القريبة عند الطلب، وأبقِ خدمة الموقع مفعّلة. أبقِ BLYD مفتوحًا على الشاشة حتى يتصل الهاتف، فقد يرفض Android تشغيل نقطة الاتصال إذا كان BLYD يعمل في الخلفية. إذا عملت الشبكة على تردد 2.4 غيغاهرتز، تقتصر الصورة على دقة 720p بمعدل 30 إطارًا في الثانية.</string>
+    <string name="app_hotspot_settings_hint">تجريبية. يُنشئ BLYD شبكة Wi-Fi خاصة به. استخدمها عندما تكون نقطة اتصال السيارة مقفلة ولا يتصل Wi-Fi Direct. أبقِ BLYD مفتوحًا على الشاشة أثناء الاتصال. إذا عملت الشبكة على تردد 2.4 غيغاهرتز، تقتصر الصورة على دقة 720p.</string>
+    <string name="app_hotspot_instructions">اسمح بالوصول إلى الموقع والأجهزة القريبة عند الطلب، وأبقِ خدمة الموقع مفعّلة. أبقِ BLYD مفتوحًا على الشاشة حتى يتصل الهاتف، فقد يرفض Android تشغيل نقطة الاتصال إذا كان BLYD يعمل في الخلفية. إذا عملت الشبكة على تردد 2.4 غيغاهرتز، تقتصر الصورة على دقة 720p.</string>
     <string name="app_hotspot_toast_needs_android_8">تتطلب نقطة اتصال BLYD نظام Android 8 أو أحدث. اختر Wi-Fi Direct بدلًا منها.</string>
     <string name="app_hotspot_toast_permission">تحتاج نقطة اتصال BLYD إلى السماح بالوصول إلى الموقع والأجهزة القريبة، وإلى تفعيل خدمة الموقع.</string>
     <string name="app_hotspot_toast_blocked">هذه السيارة تمنع نقاط الاتصال، ومنها نقطة اتصال BLYD. اختر Wi-Fi Direct بدلًا منها.</string>
     <string name="app_hotspot_toast_unsupported">تستخدم نقطة اتصال BLYD في هذه السيارة نوع حماية لا يمكن إبلاغ Android Auto به. اختر Wi-Fi Direct بدلًا منها.</string>
     <string name="app_hotspot_toast_gave_up">تعذّر تشغيل نقطة اتصال BLYD. أبقِ BLYD مفتوحًا واضغط «اتصال» للمحاولة مجددًا، أو اختر Wi-Fi Direct.</string>
+    <string name="app_hotspot_boost">نقطة اتصال التطبيق الأسرع</string>
+    <string name="app_hotspot_boost_description">يتصل أسرع بنحو 3 ثوانٍ، ويرسل الصورة مباشرة إلى الشاشة، ويعرض على الهاتف 60 إطارًا في الثانية. يعود BLYD تلقائيًا إلى الوضع السابق إذا لم ينجح شيء من ذلك في سيارتك. أوقِفه للحصول على سلوك BLYD 1.0.6 تمامًا.</string>
 </resources>

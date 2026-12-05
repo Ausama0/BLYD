@@ -15,12 +15,16 @@ internal class AapVideo(
     private val settings: Settings,
     private val codecName: String? = null,
     private val forceSoftware: Boolean? = null,
+    /** The main screen's stream feeds the session's lateness numbers ([LinkLateness]); the dashboard's does not. */
+    private val measuresLink: Boolean = false,
     private val onFrameCorrupted: () -> Unit,
 ) {
 
     companion object {
         /** Enough for H.264 at the resolutions most head units negotiate. ~2MB. */
         private const val INITIAL_BUFFER_BYTES = Messages.DEF_BUFFER_LENGTH * 16
+
+        private const val NO_STAMP = Long.MIN_VALUE
 
         /** Ceiling for [ensureCapacity]. ~8MB, which covers H.265 at 4K. */
         private const val MAX_BUFFER_BYTES = Messages.DEF_BUFFER_LENGTH * 64
@@ -224,6 +228,23 @@ internal class AapVideo(
         return startCodeLen > 0 && len > offset + startCodeLen
     }
 
+    // The phone's timestamp of the frame being put together from fragments, and its bytes so far.
+    private var pendingStampUs = NO_STAMP
+    private var pendingBytes = 0
+
+    /** The 8-byte big-endian timestamp that follows the two message-type bytes of a media message. */
+    private fun stampOf(buf: ByteArray, len: Int): Long {
+        if (len < VideoFragmentAssembler.OFFSET_TIMESTAMP_INDICATION) return NO_STAMP
+        var value = 0L
+        for (i in 2 until VideoFragmentAssembler.OFFSET_TIMESTAMP_INDICATION) value = (value shl 8) or (buf[i].toLong() and 0xFF)
+        return value
+    }
+
+    private fun noteArrival(stampUs: Long, bytes: Int) {
+        if (stampUs == NO_STAMP) return
+        SessionTrace.link?.onFrame(stampUs, android.os.SystemClock.elapsedRealtime(), bytes)
+    }
+
     fun process(message: AapMessage): Boolean {
         val buf = message.data
         val len = message.size
@@ -252,12 +273,18 @@ internal class AapVideo(
 
         return when (val action = decision.action) {
             is VideoFragmentAssembler.Action.DecodeWhole -> {
+                if (measuresLink && action.payloadOffset == VideoFragmentAssembler.OFFSET_TIMESTAMP_INDICATION) {
+                    noteArrival(stampOf(buf, len), len)
+                }
                 messageBuffer.clear()
                 videoDecoder.decode(buf, action.payloadOffset, len - action.payloadOffset, forceSoftware ?: settings.forceSoftwareDecoding, codecName ?: settings.videoCodec)
                 true
             }
 
             is VideoFragmentAssembler.Action.BeginAssembly -> {
+                pendingStampUs = if (measuresLink && action.payloadOffset == VideoFragmentAssembler.OFFSET_TIMESTAMP_INDICATION)
+                    stampOf(buf, len) else NO_STAMP
+                pendingBytes = len
                 messageBuffer.clear()
                 val bytes = len - action.payloadOffset
                 if (ensureCapacity(bytes)) {
@@ -276,6 +303,7 @@ internal class AapVideo(
             }
 
             VideoFragmentAssembler.Action.Append -> {
+                pendingBytes += len
                 if (ensureCapacity(len)) {
                     messageBuffer.put(buf, 0, len)
                 } else {
@@ -300,6 +328,9 @@ internal class AapVideo(
                 messageBuffer.put(buf, 0, len)
                 messageBuffer.flip()
                 val assembledSize = messageBuffer.limit()
+                // The frame is whole now, which is when it can be shown: that is its arrival.
+                noteArrival(pendingStampUs, pendingBytes + len)
+                pendingStampUs = NO_STAMP
 
                 if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.LOLLIPOP) {
                     if (legacyAssembledBuffer == null || legacyAssembledBuffer!!.size < assembledSize) {
@@ -334,5 +365,6 @@ internal class AapVideo(
         // like a truncation.
         assembler.reset()
         lastAnomalyReportMs = 0L
+        pendingStampUs = NO_STAMP
     }
 }

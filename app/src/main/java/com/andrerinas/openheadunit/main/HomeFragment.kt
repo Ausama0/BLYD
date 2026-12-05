@@ -22,6 +22,7 @@ import com.andrerinas.openheadunit.aap.AapProjectionActivity
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.aap.WirelessScopePolicy
 import com.andrerinas.openheadunit.connection.CommManager
+import com.andrerinas.openheadunit.hud.DashboardMap
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.WirelessPreflight
@@ -74,9 +75,12 @@ class HomeFragment : Fragment() {
         // Going back to the car does not tear down a connection or disable reconnect.
         view.findViewById<View>(R.id.exit_button).setOnClickListener { requireActivity().moveTaskToBack(true) }
         bindAutoConnectSwitch(view)
+        bindDashboardMapSwitch(view)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.commManager.connectionState.collect { state ->
+                    // A session starting or ending changes what the map switch's line says.
+                    refreshDashboardMapLine?.invoke()
                     val status = when (state) {
                         is CommManager.ConnectionState.Disconnected -> R.string.da_ready
                         is CommManager.ConnectionState.TransportStarted -> R.string.da_connected
@@ -139,6 +143,67 @@ class HomeFragment : Fragment() {
                 if (switch.isChecked != on) show(on)
             }
         }
+    }
+
+    private var refreshDashboardMapLine: (() -> Unit)? = null
+
+    /**
+     * The home screen's "Map behind the wheel" switch: the same choice as in Settings, and the
+     * same on every connection, USB or wireless (hud/DashboardMap). It acts at once where the
+     * session that is up allows it and says so where it cannot. Hidden where the car has no
+     * dashboard display.
+     */
+    private fun bindDashboardMapSwitch(root: View) {
+        val row = root.findViewById<View>(R.id.dashboard_map_row)
+        val available = runCatching { DashboardMap.available(requireContext()) }.getOrDefault(false)
+        row.visibility = if (available) View.VISIBLE else View.GONE
+        if (!available) return
+        val switch = root.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.dashboard_map_switch)
+        val line = root.findViewById<TextView>(R.id.dashboard_map_state)
+        fun say(state: DashboardMap.State) = line.setText(when (state) {
+            DashboardMap.State.OFF -> R.string.dashboard_map_off
+            DashboardMap.State.ON -> R.string.dashboard_map_on
+            DashboardMap.State.ON_FROM_NEXT_CONNECTION -> R.string.dashboard_map_next
+        })
+        fun show() {
+            val on = app.settings.clusterMapEnabled
+            switch.setOnCheckedChangeListener(null)
+            switch.isChecked = on
+            say(DashboardMap.state(on, app.commManager.dashboardAnnounced))
+            switch.setOnCheckedChangeListener { _, checked ->
+                app.settings.clusterMapEnabled = checked
+                val now = DashboardMap.onSwitched(requireContext(), checked, app.commManager.dashboardAnnounced)
+                say(now)
+                AppLog.i("DashboardMap: turned ${if (checked) "on" else "off"} from the home screen ($now)")
+                if (now == DashboardMap.State.ON_FROM_NEXT_CONNECTION) {
+                    android.widget.Toast.makeText(requireContext(), R.string.dashboard_map_reconnect, android.widget.Toast.LENGTH_LONG).show()
+                }
+                if (checked) explainDashboardMapOnce()
+            }
+        }
+        show()
+        row.setOnClickListener { switch.toggle() }
+        refreshDashboardMapLine = { if (view != null) say(DashboardMap.state(switch.isChecked, app.commManager.dashboardAnnounced)) }
+        // Settings can change it too; read it again whenever the home screen comes back.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { show() }
+        }
+    }
+
+    /** What the driver has to do on the car's side, said once: the first time the map is turned on. */
+    private fun explainDashboardMapOnce() {
+        if (app.settings.dashboardMapExplained) return
+        app.settings.dashboardMapExplained = true
+        activeDialog?.dismiss()
+        activeDialog = MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+            .setTitle(R.string.dashboard_map_title)
+            .setMessage(R.string.dashboard_map_help)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(R.string.dashboard_map_options) { _, _ ->
+                startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.EXTRA_DESTINATION, R.id.dashboardMapFragment))
+            }
+            .show()
     }
 
     /**
@@ -323,6 +388,11 @@ class HomeFragment : Fragment() {
         activeDialog?.dismiss()
         activeDialog = null
         super.onPause()
+    }
+
+    override fun onDestroyView() {
+        refreshDashboardMapLine = null
+        super.onDestroyView()
     }
 
     companion object {

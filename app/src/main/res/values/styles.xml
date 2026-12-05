@@ -1,6 +1,6 @@
 <resources>
 
-    <!-- BLYD: always dark. The icon's navy, lighter navy surfaces, white text and one mint accent.
+    <!-- BLYD: always dark. The icon's navy, lighter navy surfaces, white text and one soft-blue accent.
          Every Material component reads these, so dialogs, cards, switches and the setup wizard all
          match without restyling each screen. -->
     <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">

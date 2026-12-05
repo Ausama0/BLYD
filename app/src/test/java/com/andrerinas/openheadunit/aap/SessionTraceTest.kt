@@ -37,4 +37,28 @@ class SessionTraceTest {
         assertEquals(1, kept.size)
         assertTrue(kept[0], kept[0].contains("ended by the phone closing the connection after 12s"))
     }
+
+    @Test
+    fun `one offer reads as it always did`() {
+        assertEquals("H.264 1280x720 30 fps", SessionTrace.describeVideo("H.264 1280x720", listOf(30), null))
+        assertEquals("H.264 1920x1080 60 fps", SessionTrace.describeVideo("H.264 1920x1080", listOf(60), 0))
+    }
+
+    @Test
+    fun `two offers name what the phone took`() {
+        assertEquals("H.264 1280x720 offered at 60/30 fps", SessionTrace.describeVideo("H.264 1280x720", listOf(60, 30), null))
+        assertEquals("H.264 1280x720 60 fps (the phone's pick of 60/30)", SessionTrace.describeVideo("H.264 1280x720", listOf(60, 30), 0))
+        assertEquals("H.264 1280x720 30 fps (the phone's pick of 60/30)", SessionTrace.describeVideo("H.264 1280x720", listOf(60, 30), 1))
+        // An index the phone made up is not read as an offer.
+        assertEquals("H.264 1280x720 offered at 60/30 fps", SessionTrace.describeVideo("H.264 1280x720", listOf(60, 30), 5))
+    }
+
+    @Test
+    fun `the link's numbers close the summary, where a cut costs least`() {
+        val line = SessionTrace.summary(
+            "wireless over local_hotspot", 100, "video shown", "H.264 1280x720 60 fps (the phone's pick of 60/30)",
+            "none", "BLYD closing it", 5800, link = "link 1100 kbit/s, frames late 2% (over 250ms: 0%), mean 9ms, worst 140ms",
+        )
+        assertTrue(line, line.endsWith("frames 5800; link 1100 kbit/s, frames late 2% (over 250ms: 0%), mean 9ms, worst 140ms."))
+    }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_map_title">方向盘后的地图</string>
+    <string name="dashboard_map_description">在方向盘后面的仪表盘上显示导航应用（Google 地图、Waze）的地图。USB 和无线连接同样可用。</string>
+    <string name="dashboard_map_on">已开启：USB 和无线连接</string>
+    <string name="dashboard_map_off">已关闭：地图只显示在主屏幕上</string>
+    <string name="dashboard_map_next">从下次连接起开启</string>
+    <string name="dashboard_map_reconnect">重新连接手机后，方向盘后的地图才会显示。</string>
+    <string name="dashboard_map_hub_hint">把导航地图显示在方向盘后面的仪表盘上。</string>
+    <string name="dashboard_map_help">手机连接期间（USB 或无线），Google 地图或 Waze 的地图会显示在方向盘后面的仪表盘上。\n\n1. 通过方向盘菜单将仪表盘设为小屏或全屏导航。\n2. 连接手机并开始导航。\n\n该功能仍处于实验阶段：如果地图没有显示，请在“设置”›“诊断”中保存报告。</string>
+    <string name="dashboard_map_options">地图选项</string>
+    <string name="dashboard_map_applies_next">本页的更改从下次连接起生效。</string>
+    <string name="dashboard_map_unavailable">BLYD 在这台车机上没有找到可以显示地图的仪表盘。</string>
+</resources>

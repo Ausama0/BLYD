@@ -16,13 +16,20 @@ import com.andrerinas.openheadunit.connection.LocalHotspotCredentialsProvider
 import com.andrerinas.openheadunit.decoder.VideoDecoder
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
-import com.google.protobuf.Message
 
-class ServiceDiscoveryResponse(private val context: Context)
-    : AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_SERVICE_DISCOVERY_RESPONSE_VALUE, makeProto(context)) {
+class ServiceDiscoveryResponse private constructor(proto: Control.ServiceDiscoveryResponse)
+    : AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_SERVICE_DISCOVERY_RESPONSE_VALUE, proto) {
+
+    constructor(context: Context) : this(makeProto(context))
+
+    /**
+     * Whether this answer tells the phone about the dashboard display. Read off the answer itself,
+     * so that what the session remembers is what the phone was told (AapTransport.dashboardAnnounced).
+     */
+    val announcesDashboard: Boolean = proto.servicesList.any { it.id == Channel.ID_CLUSTER_VID }
 
     companion object {
-        private fun makeProto(context: Context): Message {
+        private fun makeProto(context: Context): Control.ServiceDiscoveryResponse {
             val settings = App.provide(context).settings
             // The app hotspot on 2.4 GHz (or a band it could not read) cannot carry a full-rate
             // stream: ask for at most 720p and 30 fps, as upstream Open Headunit does. Decided
@@ -63,10 +70,28 @@ class ServiceDiscoveryResponse(private val context: Context)
                 hevcSupported = com.andrerinas.openheadunit.decoder.VideoDecoder.isHevcSupported(),
             )
             val appHotspotCeiling = LocalHotspotPolicy.ceiling(appHotspotCap, appHotspotHevc)
-            // The proven cap is chosen afresh for every session, so a reconnect gets the same
-            // layout as the first connection. The app hotspot's call is as it was in 1.0.5.
-            HeadUnitScreenConfig.setLinkCeiling(appHotspotCeiling, renegotiate = provenCap)
-            val frameRateToRequest = LocalHotspotPolicy.cappedFrameRate(settings.fpsLimit, appHotspotCap)
+            // A capped session is chosen afresh, so a reconnect gets the same layout as the first
+            // connection. Up to 1.0.6 the app hotspot's own cap was left out of that, and its second
+            // session in one run of the app came back with a larger layout (density 240 where the
+            // first had 160); it is included now while its boost switch is on. With the switch off
+            // the app hotspot is 1.0.6 to the letter, that included.
+            val chosenAfresh = provenCap || (cap == LocalHotspotPolicy.Cap.APP_HOTSPOT && settings.appHotspotBoost)
+            HeadUnitScreenConfig.setLinkCeiling(appHotspotCeiling, renegotiate = chosenAfresh)
+            // The app hotspot offers its 720p picture at 60 and at 30 fps and lets the phone pick
+            // (HotspotPicturePolicy); every other session has the one frame rate it always had.
+            val hotspotPicture = com.andrerinas.openheadunit.aap.HotspotPicturePolicy
+            hotspotPicture.attach(context)
+            val ownHotspotCap = cap == LocalHotspotPolicy.Cap.APP_HOTSPOT
+            val fullRateHold = if (ownHotspotCap) hotspotPicture.holdReason() else null
+            val frameRates = hotspotPicture.frameRates(
+                appHotspotCap = ownHotspotCap,
+                capped = appHotspotCap,
+                hevc = appHotspotHevc,
+                boost = settings.appHotspotBoost,
+                fpsLimit = settings.fpsLimit,
+                held = fullRateHold != null,
+            )
+            val frameRateToRequest = frameRates.first()
             // The codec the rest of this function decides with: the proven cap is H.264 by definition.
             val codecSetting = if (provenCap) "H.264" else settings.videoCodec
             if (appHotspotCap) {
@@ -76,8 +101,10 @@ class ServiceDiscoveryResponse(private val context: Context)
                     else -> fallbackWhy ?: "The phone refused a bigger picture"
                 }
                 AppLog.i("[ServiceDiscovery] $why: asking for at most " +
-                    "${appHotspotCeiling?.resName} and ${LocalHotspotPolicy.CAPPED_FRAME_RATE} fps" +
+                    "${appHotspotCeiling?.resName} and ${frameRates.max()} fps" +
                     (if (appHotspotHevc) " in H.265" else " in H.264") +
+                    (if (frameRates.size > 1) ", offered at ${frameRates.joinToString(" and ")} fps for the phone to pick" else "") +
+                    (if (fullRateHold != null) " (60 fps is not offered: $fullRateHold)" else "") +
                     (if (provenCap && settings.videoCodec == "H.265") " (the H.265 choice in Settings is not used on this link)" else ""))
             }
             // Initialize HeadUnitScreenConfig with actual physical screen dimensions
@@ -177,22 +204,29 @@ class ServiceDiscoveryResponse(private val context: Context)
                         fallbackRoute = fallbackRoute,
                         // Only a cap the fallback alone decided can confirm it afterwards.
                         cappedByFallback = provenCap && !wifiDirectCap,
+                        frameRates = frameRates,
+                        appHotspot = wirelessSession && nativeTransport == NativeTransport.LOCAL_HOTSPOT,
                     )
                     logNegotiatedCodecCapability(effectiveCodec, frameRateToRequest)
                     AppLog.i("[ServiceDiscovery] Margins are: ${phoneWidthMargin}x${phoneHeightMargin}")
 
-                    mediaSinkServiceBuilder.addVideoConfigs(Control.Service.MediaSinkService.VideoConfiguration.newBuilder().apply {
-                        codecResolution = negotiatedResolution
-                        frameRate = when (frameRateToRequest) {
-                            30 -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._30
-                            else -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._60
-                        }
-                        setDensity(HeadUnitScreenConfig.getDensityDpi()) // Use actual densityDpi
-                        setPixelAspectRatioE4(HeadUnitScreenConfig.getPixelAspectRatioE4())
-                        setMarginWidth(phoneWidthMargin)
-                        setMarginHeight(phoneHeightMargin)
-                        setVideoCodecType(effectiveCodec)
-                    }.build())
+                    // One entry per frame rate on offer, best first: the same picture in every other
+                    // respect, so the layout and the touch mapping do not depend on the phone's pick.
+                    // Its pick comes back as the configuration index of Media Start (AapControl).
+                    for (rate in frameRates) {
+                        mediaSinkServiceBuilder.addVideoConfigs(Control.Service.MediaSinkService.VideoConfiguration.newBuilder().apply {
+                            codecResolution = negotiatedResolution
+                            frameRate = when (rate) {
+                                30 -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._30
+                                else -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._60
+                            }
+                            setDensity(HeadUnitScreenConfig.getDensityDpi()) // Use actual densityDpi
+                            setPixelAspectRatioE4(HeadUnitScreenConfig.getPixelAspectRatioE4())
+                            setMarginWidth(phoneWidthMargin)
+                            setMarginHeight(phoneHeightMargin)
+                            setVideoCodecType(effectiveCodec)
+                        }.build())
+                    }
                 }.build()
             }.build()
 

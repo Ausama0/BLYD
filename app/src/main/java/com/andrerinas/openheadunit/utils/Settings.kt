@@ -121,6 +121,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("cluster-map-enabled", false)
         set(value) { prefs.edit().putBoolean("cluster-map-enabled", value).apply() }
 
+    /** The home switch explains the map once, the first time it is turned on. */
+    var dashboardMapExplained: Boolean
+        get() = prefs.getBoolean("dashboard-map-explained", false)
+        set(value) { prefs.edit().putBoolean("dashboard-map-explained", value).apply() }
+
     var clusterMapSize: Int
         get() = prefs.getInt("cluster-map-size", 0)
         set(value) { prefs.edit().putInt("cluster-map-size", value).apply() }
@@ -1560,6 +1565,52 @@ class Settings(private val context: Context) {
     var nativeApTransport: Int
         get() = prefs.getInt("native-ap-transport", 1)
         set(value) = prefs.edit().putInt("native-ap-transport", value).apply()
+
+    // BLYD 1.0.7: the app hotspot's faster connection, direct display path and 60 fps offer, as one
+    // switch. Each part also takes itself back when it does not work (HandoffPace,
+    // HotspotPicturePolicy, ProjectionRendererPolicy.forSession); this is the switch for returning
+    // to exactly what 1.0.6 did. Read only on the app hotspot route: the cable never sees it.
+    var appHotspotBoost: Boolean
+        get() = prefs.getBoolean("app-hotspot-boost", true)
+        set(value) = prefs.edit().putBoolean("app-hotspot-boost", value).apply()
+
+    /** The boost switch was turned: the direct-path answer and what the quick pace learned start afresh. */
+    fun forgetAppHotspotLearning() {
+        prefs.edit()
+            .remove("hotspot-direct-display").remove("hotspot-direct-unanswered")
+            .remove("hotspot-quick-misses").remove("hotspot-quick-miss-at")
+            .remove("hotspot-quick-resting-since").remove("hotspot-quick-proven")
+            .apply()
+    }
+
+    /** ProjectionRendererPolicy.DIRECT_*: what the user has said about the app hotspot's direct display path. */
+    var hotspotDirectDisplay: Int
+        get() = prefs.getInt("hotspot-direct-display", 0)
+        set(value) = prefs.edit().putInt("hotspot-direct-display", value).apply()
+
+    /** Sessions on the direct path whose "Do you see the screen?" went unanswered. */
+    var hotspotDirectUnanswered: Int
+        get() = prefs.getInt("hotspot-direct-unanswered", 0)
+        set(value) = prefs.edit().putInt("hotspot-direct-unanswered", value).apply()
+
+    /**
+     * What the app hotspot has learned about its quick handoff pace (HandoffPace.Learned): strikes
+     * and when the last one was, when a quick attempt last missed (0 once the attempt after it is
+     * over), and whether the quick pace has landed on this car at all.
+     */
+    var hotspotQuickLearned: com.andrerinas.openheadunit.aap.HandoffPace.Learned
+        get() = com.andrerinas.openheadunit.aap.HandoffPace.Learned(
+            strikes = prefs.getInt("hotspot-quick-misses", 0),
+            lastStrikeAtMs = prefs.getLong("hotspot-quick-miss-at", 0L),
+            restingSinceMs = prefs.getLong("hotspot-quick-resting-since", 0L),
+            proven = prefs.getBoolean("hotspot-quick-proven", false),
+        )
+        set(value) = prefs.edit()
+            .putInt("hotspot-quick-misses", value.strikes)
+            .putLong("hotspot-quick-miss-at", value.lastStrikeAtMs)
+            .putLong("hotspot-quick-resting-since", value.restingSinceMs)
+            .putBoolean("hotspot-quick-proven", value.proven)
+            .apply()
 
     // Whether the Native AA handshake opens with a WifiVersionRequest (Type 4), as real head units
     // and the OEM ZLink app do, instead of going straight to WifiStartRequest.

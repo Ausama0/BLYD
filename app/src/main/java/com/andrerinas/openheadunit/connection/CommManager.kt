@@ -721,6 +721,13 @@ class CommManager(
     }
 
     /**
+     * Whether the session that is up told the phone about the dashboard display: null with no
+     * session, or before it has answered the phone. See [AapTransport.dashboardAnnounced].
+     */
+    val dashboardAnnounced: Boolean?
+        get() = _transport?.dashboardAnnounced
+
+    /**
      * Asks the phone for a fresh dashboard keyframe, e.g. after the dashboard surface was
      * recreated. Sent only once the phone has started that stream: a media message on a channel it
      * never opened is not something to risk the session on.

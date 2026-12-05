@@ -20,6 +20,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import com.andrerinas.openheadunit.App
+import com.andrerinas.openheadunit.BuildConfig
 import com.andrerinas.openheadunit.aap.protocol.messages.ClusterDisplayServices
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppPermissions
@@ -183,6 +184,19 @@ internal class ClusterMapScreen(
         private var currentOwner: Owner? = null
 
         /**
+         * How the last [show] went since the last session ended: where the window is, or why
+         * there is none. DiAuto's screen opens the map before the session has answered the phone,
+         * so the session's report line (DashboardMap.Session) takes it from here when it begins.
+         */
+        @Volatile var outcome: String? = null
+            private set
+
+        private fun note(what: String) {
+            outcome = what
+            DashboardMap.Session.window(what)
+        }
+
+        /**
          * Who the dashboard window belongs to, tried in this order. A window owned by DiAuto's
          * screen is stopped with it, so the map would vanish whenever the camera or another app
          * comes to the front; the first two belong to the app and stay up until the session ends.
@@ -276,9 +290,17 @@ internal class ClusterMapScreen(
             decoderContext = java.lang.ref.WeakReference(context.applicationContext)
             val settings = App.provide(context).settings
             if (!settings.clusterMapEnabled || current?.isShowing == true) return
+            // The switch was turned on after this session began: the phone was not told about the
+            // dashboard and sends it nothing, so a window opened now would stay black until the
+            // session ends. The next connection gets the map.
+            if (App.provide(context).commManager.dashboardAnnounced == false) {
+                AppLog.i("ClusterMap: this session began without the dashboard map; it shows from the next connection")
+                return
+            }
             val display = findDisplay(context)
             if (display == null) {
                 AppLog.w("ClusterMap: no BYD dashboard display among ${describeDisplays(context)}")
+                note("none: no dashboard display found")
                 // DiLink 5.0 creates its dashboard layers at run time; open the map when one appears.
                 if (DiLink50.onThisUnit) waitForDisplay(context)
                 return
@@ -314,6 +336,7 @@ internal class ClusterMapScreen(
                     currentOwner = owner
                     AppLog.i("ClusterMap: shown as $owner window" +
                         if (owner == Owner.SCREEN) " (closes when BLYD's screen is hidden)" else "")
+                    note("$owner on ${display.displayId}:${display.name}")
                     startMonitor(app)
                     clusterState?.let(::onClusterState)
                     return
@@ -321,6 +344,7 @@ internal class ClusterMapScreen(
                 // A refused window may have been half created; close it so nothing of it runs on.
                 runCatching { screen.dismiss() }
             }
+            note("none: every window was refused on ${display.displayId}:${display.name}")
         }
 
         /** DiAuto's screen is going away: closes the map only if that screen owns its window. */
@@ -328,6 +352,7 @@ internal class ClusterMapScreen(
             if (currentOwner == Owner.SCREEN) {
                 closeWindow(keepSurface = false)
                 releaseSharedSurface("DiAuto's screen hidden")
+                note("closed while BLYD's screen is hidden (it could only open as that screen's own window)")
             }
         }
 
@@ -338,6 +363,8 @@ internal class ClusterMapScreen(
             // A surface kept for a move that never found its window is released here.
             releaseSharedSurface("session ended")
             stopMonitor()
+            // The ended session's report line keeps what it had; the next one starts from nothing.
+            outcome = null
         }
 
         private fun closeWindow(keepSurface: Boolean) {
@@ -370,10 +397,14 @@ internal class ClusterMapScreen(
             displays.firstOrNull { it.name.contains(DILINK5_BASE) && it.name.endsWith("_0") }?.let { return it }
             displays.firstOrNull { it.name.contains(DILINK5_BASE) }?.let { return it }
             // DiLink 3 / 4: an exact name and one of the measured sizes, nothing looser.
-            return displays.firstOrNull { d ->
+            displays.firstOrNull { d ->
                 val size = sizeOf(d)
                 d.name == DILINK4_NAME && ((size.x == 1920 && size.y == 720) || (size.x == 1280 && size.y == 480))
-            }
+            }?.let { return it }
+            // Debug builds only: Android's simulated second display (developer options, "Overlay #1")
+            // stands in for a dashboard, so the whole path can be tried away from the car. The
+            // condition is a constant, so a release build has none of this.
+            return if (BuildConfig.DEBUG) displays.firstOrNull { it.name.startsWith("Overlay #") } else null
         }
 
         private var displayWatch: Pair<DisplayManager, DisplayManager.DisplayListener>? = null
