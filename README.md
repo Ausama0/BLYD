@@ -13,23 +13,31 @@ BLYD is a fork of [DiAuto](https://github.com/shihabal3amri/DiAuto), which is it
 work on BYD models where DiAuto only connects over USB, starting with the **Sealion 06 / Seal 6
 (DiLink 5.0, Android 12)**.
 
-> **Status: experimental.** USB works on the Sealion 06. The wireless fixes below are built from
-> logs taken in that car but have not been confirmed in a car yet. Reports are very welcome.
+> **Status: experimental.** On the Sealion 06, USB works and so does wireless over the
+> **app hotspot** route. Wi-Fi Direct has not been confirmed in a car yet, and the car hotspot
+> route cannot work where BYD locks the car's hotspot switch. New versions are tested on an
+> emulator with a stand-in phone before they are released, and each
+> [release note](https://github.com/Ausama0/BLYD/releases) says how that version was tested.
+> Reports are very welcome.
 
 ## What BLYD adds to DiAuto
 
-**Wireless fixes**
+**Wireless**
+- **App hotspot**: a route where BLYD starts its own private Wi-Fi network, for cars whose
+  hotspot switch is locked. It is the route that works on DiLink 5.0. The network runs on
+  2.4 GHz there, so the picture is 720p. From 1.0.7 the phone is offered it at 60 or 30 fps and
+  BLYD connects about 3 seconds sooner; one switch, **Faster app hotspot**, goes back to how
+  1.0.6 did it.
 - Switching the network route (Wi-Fi Direct / car hotspot / app hotspot) now restarts wireless on
   the new route. Before, Wi-Fi Direct was never started after switching to it, and every attempt
   ended with "no Wi-Fi credentials".
 - Wi-Fi Direct is sturdier: it rebuilds a network that something else removed, falls back from
-  5 GHz when a group never forms, no longer mistakes its own group for another app's, and keeps
-  the same network name and key every drive so the phone rejoins faster.
+  5 GHz when a group never forms, no longer mistakes its own group for another app's, replaces a
+  leftover group that nobody is using, and keeps the same network name and key every drive so the
+  phone rejoins faster. On a 2.4 GHz group it asks for 720p at 30 fps.
 - Network names are English letters and digits only (a car named in Chinese produced a name some
   phones could not join).
 - On Android 10–12, Wi-Fi Direct keeps working while the app is in the background.
-- **App hotspot**: a new route where BLYD starts its own private Wi-Fi network, for cars whose
-  hotspot switch is locked. On 2.4 GHz the picture is capped at 720p / 30 fps.
 - Pressing Connect can no longer be cancelled by the app itself; the wake-up loop no longer dies
   after one failed attempt; the listeners open as soon as the car's Bluetooth turns on.
 - No second "hands-free" Bluetooth record next to the car's own (from Open Headunit).
@@ -37,12 +45,27 @@ work on BYD models where DiAuto only connects over USB, starting with the **Seal
   handshake (from Open Headunit).
 - A phone that joined the hotspot but never connected is woken again after 8 s (from Open Headunit).
 
+**Everyday use**
+- **Connect automatically**: a switch on the home screen. BLYD connects to the last phone when
+  it opens.
+- **Updates inside the app**: About → Check for updates downloads the new version and checks its
+  checksum and signing key before it installs. BLYD also looks by itself and shows a button on
+  the home screen when a new version is out.
+- **Map behind the wheel** (experimental): DiAuto's dashboard map, the map of Google Maps or Waze
+  on the display behind the steering wheel, with a switch on the home screen and a page of its
+  own in Settings. It applies to USB and to every wireless route. Not yet confirmed on DiLink 5.0.
+- **Car data for Android Auto** (experimental, off by default): tells Android Auto the car's
+  speed and gear, so it knows when the car is parked.
+
 **Seeing what happens**
 - A **live checklist** on the home screen: Bluetooth ready → Wi-Fi network ready → phone answered →
   phone joined → Android Auto connected, with the reason and a **Fix** button when a step fails
   (Location off, a missing permission, Wi-Fi off, another app using Wi-Fi Direct…).
 - A much fuller diagnostic report (Settings → Diagnostics), including a "Wireless setup" section
-  and a one-line summary of every connection attempt.
+  and a one-line summary of every connection attempt and every session.
+- **Send to GitHub**: you sign in once on your phone and the report is uploaded as a secret gist
+  on your own GitHub account. With no internet in the car, **Show as QR** shows a short summary
+  as a QR code that opens an issue on your phone.
 
 English and Arabic are complete; the new texts are also in Spanish, Russian and Simplified Chinese.
 
@@ -57,16 +80,23 @@ English and Arabic are complete; the new texts are also in Spanish, Russian and 
 4. If you also have DiAuto installed, force-stop it before connecting: both answer the same
    Bluetooth service.
 
+To update later, use **About → Check for updates** (from 1.0.4 on) or download again from the
+same page. Updating keeps your settings.
+
 ## Connect wirelessly
 
 1. Pair your phone in the car's Bluetooth settings.
 2. In BLYD's **Connection setup**, pick a route:
-   - **Wi-Fi Direct** (try first): keep the car's Wi-Fi **on** and its hotspot **off**, and Location on.
-   - **App hotspot**: when Wi-Fi Direct doesn't connect, or the car's hotspot is locked.
-   - **Car hotspot**: switch on the car's hotspot (WPA2, English name) and enter its name and
-     password in Connection setup.
-3. Keep BLYD on screen and press **Connect**. Watch the checklist.
-4. If it fails: **Settings → Diagnostics → Save diagnostic report**, and attach it to an
+   - **App hotspot** (start here on DiLink 5.0): allow Location and Nearby devices, keep
+     Location on, and keep BLYD on screen while the phone connects. For a smoother picture,
+     disconnect the car from other Wi-Fi networks: BLYD's hotspot shares the car's Wi-Fi radio.
+   - **Wi-Fi Direct**: keep the car's Wi-Fi **on** and its hotspot **off**, and Location on.
+     Not confirmed in a car yet.
+   - **Car hotspot**: only where the car lets you switch its hotspot on. Switch it on (WPA2,
+     English name) and enter its name and password in Connection setup.
+3. Keep BLYD on screen and press **Connect phone**. Watch the checklist.
+4. If it fails: **Settings → Diagnostics → Send to GitHub**, or **Show as QR** when the car has
+   no internet. You can also use **Save diagnostic report** and attach the file to an
    [issue](https://github.com/Ausama0/BLYD/issues) with your car model and firmware.
 
 ## Build
