@@ -114,6 +114,18 @@ class HotspotPicturePolicyTest {
         assertNull(HotspotPicturePolicy.holdReason(now + 1_000))
     }
 
+    @Test fun `a hotspot that shares the car's own 2_4 GHz channel is not offered 60 fps`() {
+        assertEquals(
+            HotspotPicturePolicy.SHARED_CHANNEL_REASON,
+            HotspotPicturePolicy.holdReason(now, carWifiOn24Ghz = true))
+        // Nothing is remembered: the next session, with the car off that network, is offered 60 again.
+        assertNull(HotspotPicturePolicy.holdReason(now + 1_000, carWifiOn24Ghz = false))
+        assertTrue(HotspotPicturePolicy.describe(now + 1_000), HotspotPicturePolicy.describe(now + 1_000).startsWith("60 fps offered"))
+        // And it gives the single 30 fps offer of 1.0.6.
+        assertEquals(listOf(30), HotspotPicturePolicy.frameRates(
+            appHotspotCap = true, capped = true, hevc = false, boost = true, fpsLimit = 60, held = true))
+    }
+
     @Test fun `other routes and the cable never write here`() {
         HotspotPicturePolicy.sessionEnded(false, offeredFull = true, chosenFps = null, refused = true, framesShown = 0, link = null, nowMs = now)
         assertNull(HotspotPicturePolicy.holdReason(now + 1_000))

@@ -15,6 +15,7 @@ import com.andrerinas.openheadunit.ssl.ConscryptInitializer
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppThemeManager
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.utils.StartingRoute
 import android.os.SystemClock
 import java.io.File
 
@@ -48,6 +49,9 @@ class App : Application() {
         if (isUserUnlocked()) {
             val settings = Settings(this) // Create a Settings instance
             AppLog.init(settings, this) // Initialize AppLog with settings for conditional logging
+
+            // A new install on DiLink 5.0 starts on the wireless route that works there.
+            StartingRoute.applyAtStart(this, settings)
 
             // Sync auto-start settings to device-protected storage so that
             // BootCompleteReceiver, UsbAttachedActivity, and AutoStartReceiver

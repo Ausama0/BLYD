@@ -11,4 +11,12 @@
     <string name="dashboard_map_options">خيارات الخريطة</string>
     <string name="dashboard_map_applies_next">تُطبَّق تغييرات هذه الصفحة ابتداءً من الاتصال التالي.</string>
     <string name="dashboard_map_unavailable">لم يجد BLYD في هذه الوحدة لوحة عدادات يمكنه عرض الخريطة عليها.</string>
+    <string name="dashboard_test_title">صورة اختبار</string>
+    <string name="dashboard_test_row_hint">يعرض صورة اختبار على لوحة العدادات خلف المقود. لا حاجة إلى الهاتف. استخدمه والسيارة متوقفة.</string>
+    <string name="dashboard_test_question">تظهر الآن على لوحة العدادات خلف المقود صورة اختبار زرقاء فيها كلمة BLYD، وتبقى حتى تجيب.\n\nلا ترى شيئًا؟ من قائمة المقود، اضبط لوحة العدادات على وضع الملاحة الصغير أو الكامل ثم انظر مرة أخرى.\n\nهل ترى صورة الاختبار؟</string>
+    <string name="dashboard_test_yes">نعم، أراها</string>
+    <string name="dashboard_test_no">لا</string>
+    <string name="dashboard_test_seen">جيد: سيارتك تعرض ما يرسمه BLYD هناك. أما الخريطة نفسها فتظهر ما دام هناك مسار يعمل في «خرائط Google» أو Waze على هاتفك.</string>
+    <string name="dashboard_test_not_seen">لم تعرض سيارتك صورة BLYD. يُرجى إرسال تقرير من «الإعدادات» ثم «التشخيص»: فهو يذكر نتيجة هذا الاختبار.</string>
+    <string name="dashboard_test_refused">لم تسمح سيارتك لتطبيق BLYD بفتح نافذة على لوحة العدادات. يُرجى إرسال تقرير من «الإعدادات» ثم «التشخيص».</string>
 </resources>

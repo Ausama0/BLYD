@@ -11,4 +11,12 @@
     <string name="dashboard_map_options">Параметры карты</string>
     <string name="dashboard_map_applies_next">Изменения на этой странице применяются со следующего подключения.</string>
     <string name="dashboard_map_unavailable">BLYD не нашёл на этом устройстве приборную панель, на которой можно показать карту.</string>
+    <string name="dashboard_test_title">Тестовая картинка</string>
+    <string name="dashboard_test_row_hint">Показывает тестовую картинку на приборной панели. Телефон не нужен. Пользуйтесь на стоянке.</string>
+    <string name="dashboard_test_question">Сейчас на приборной панели показана синяя тестовая картинка со словом BLYD. Она останется, пока вы не ответите.\n\nНичего нет? Через меню на руле включите на приборной панели малый или полноэкранный режим навигации и посмотрите ещё раз.\n\nВы видите тестовую картинку?</string>
+    <string name="dashboard_test_yes">Да, вижу</string>
+    <string name="dashboard_test_no">Нет</string>
+    <string name="dashboard_test_seen">Хорошо: ваш автомобиль показывает то, что BLYD там рисует. Сама карта появляется, пока на телефоне идёт маршрут в Google Картах или Waze.</string>
+    <string name="dashboard_test_not_seen">Автомобиль не показал картинку BLYD. Отправьте отчёт из раздела «Настройки» › «Диагностика»: в нём сказано, как прошла эта проверка.</string>
+    <string name="dashboard_test_refused">Автомобиль не дал BLYD открыть окно на приборной панели. Отправьте отчёт из раздела «Настройки» › «Диагностика».</string>
 </resources>

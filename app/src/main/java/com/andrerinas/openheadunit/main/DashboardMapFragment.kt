@@ -3,6 +3,8 @@ package com.andrerinas.openheadunit.main
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings as SystemSettings
 import android.view.LayoutInflater
 import android.view.View
@@ -15,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.hud.ClusterMapConfig
+import com.andrerinas.openheadunit.hud.ClusterTestPicture
 import com.andrerinas.openheadunit.hud.DashboardMap
 import com.andrerinas.openheadunit.hud.DiLink51ClusterMonitor
 import com.andrerinas.openheadunit.main.settings.SettingItem
@@ -62,6 +65,84 @@ class DashboardMapFragment : Fragment() {
         if (view != null) render()
     }
 
+    override fun onStop() {
+        // A test picture never outlives the page that asked about it.
+        finishTestPicture(seen = null)
+        super.onStop()
+    }
+
+    // ---- the test picture (hud/ClusterTestPicture) ----
+
+    /** The window the picture is in while the question is up; null when no test is running. */
+    private var testWhere: String? = null
+    private var testDialog: androidx.appcompat.app.AlertDialog? = null
+    private val testHandler = Handler(Looper.getMainLooper())
+    private val testTimeout = Runnable { finishTestPicture(seen = null) }
+
+    private fun now(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+
+    private fun record(line: String) {
+        settings.dashboardTestResult = line
+        AppLog.i("Dashboard test picture: $line")
+    }
+
+    private fun tell(messageRes: Int) {
+        val context = context ?: return
+        MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
+            .setTitle(R.string.dashboard_test_title)
+            .setMessage(messageRes)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    /**
+     * Puts the test picture on the dashboard and asks whether it is there. The picture stays until
+     * the answer, for [TEST_STAYS_MS] at most, so the driver can change the dashboard's navi mode
+     * with it up.
+     */
+    private fun startTestPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP || testWhere != null) return
+        val activity = requireActivity()
+        when (val outcome = ClusterTestPicture.show(activity)) {
+            is ClusterTestPicture.Outcome.Shown -> {
+                testWhere = outcome.where
+                testHandler.postDelayed(testTimeout, TEST_STAYS_MS)
+                testDialog = MaterialAlertDialogBuilder(activity, R.style.DarkAlertDialog)
+                    .setTitle(R.string.dashboard_test_title)
+                    .setMessage(R.string.dashboard_test_question)
+                    .setPositiveButton(R.string.dashboard_test_yes) { _, _ -> finishTestPicture(seen = true) }
+                    .setNegativeButton(R.string.dashboard_test_no) { _, _ -> finishTestPicture(seen = false) }
+                    .setOnCancelListener { finishTestPicture(seen = null) }
+                    .show()
+            }
+            is ClusterTestPicture.Outcome.NoDisplay -> {
+                record(DashboardMap.TestPicture.notShown(now(), "no dashboard display among ${outcome.displays}"))
+                tell(R.string.dashboard_map_unavailable)
+            }
+            is ClusterTestPicture.Outcome.Refused -> {
+                record(DashboardMap.TestPicture.notShown(now(), "every window was refused on ${outcome.where}"))
+                tell(R.string.dashboard_test_refused)
+            }
+        }
+    }
+
+    /** Takes the picture down and keeps what the driver said. Does nothing when no test is running. */
+    private fun finishTestPicture(seen: Boolean?) {
+        val where = testWhere ?: return
+        testWhere = null
+        testHandler.removeCallbacks(testTimeout)
+        testDialog?.let { if (it.isShowing) it.dismiss() }
+        testDialog = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ClusterTestPicture.dismiss()
+        record(DashboardMap.TestPicture.shown(now(), where, seen))
+        when (seen) {
+            true -> tell(R.string.dashboard_test_seen)
+            false -> tell(R.string.dashboard_test_not_seen)
+            null -> Unit
+        }
+    }
+
     private fun render() {
         val context = requireContext()
         val items = mutableListOf<SettingItem>()
@@ -89,6 +170,17 @@ class DashboardMapFragment : Fragment() {
         if (on) {
             // What the driver does on the car's side comes first: without it nothing shows.
             items.add(SettingItem.InfoBanner("clusterMapHint", R.string.cluster_map_hint))
+        }
+        // With the switch on or off: it asks the dashboard, not the phone.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            items.add(SettingItem.SettingEntry(
+                stableId = "dashboardTestPicture",
+                nameResId = R.string.dashboard_test_title,
+                value = getString(R.string.dashboard_test_row_hint),
+                onClick = { _ -> startTestPicture() }
+            ))
+        }
+        if (on) {
 
             // DiLink 5.1 shows the map on a different layer and window per cluster theme.
             // Picked by hand only when the cluster cannot report its theme (no Usage access).
@@ -191,6 +283,11 @@ class DashboardMapFragment : Fragment() {
                 render()
             }
         ))
+    }
+
+    private companion object {
+        /** How long an unanswered test picture stays on the dashboard. */
+        const val TEST_STAYS_MS = 120_000L
     }
 
     private fun openOverlaySettings() {

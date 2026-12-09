@@ -585,10 +585,16 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             if (overlayState != OverlayState.HIDDEN) return
             val rendered = videoDecoder.lastFrameRenderedMs
             if (rendered <= 0L || now - rendered > 2000L) return
+            // In plain words, and its own: on the first car (2026-12-08) the shared bar's
+            // "Switch renderer" was pressed 15 s in, and nothing says whether the screen was
+            // black or the button read as something worth trying. The other bars keep their text.
             showRendererConfirmBanner(
                 reason = "first app-hotspot sessions on the direct display path",
                 onYes = { answerHotspotDirect("the user said the picture is there") },
-                onSwitch = { refuseHotspotDirect("the user pressed Switch renderer") },
+                onSwitch = { refuseHotspotDirect("the user said the screen is black") },
+                questionRes = R.string.app_hotspot_direct_question,
+                yesRes = R.string.app_hotspot_direct_yes,
+                switchRes = R.string.app_hotspot_direct_no,
             )
             hotspotDirectAskedAtMs = now
             return
@@ -622,7 +628,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private fun refuseHotspotDirect(why: String) {
         settings.hotspotDirectDisplay = ProjectionRendererPolicy.DIRECT_REFUSED
         AppLog.w("AapProjectionActivity: app hotspot direct display path given up ($why); drawing through ${settings.viewMode} again.")
-        ToastUtils.showToast(this, getString(R.string.renderer_switched_to, "TextureView"), Toast.LENGTH_SHORT)
+        // The way back is the boost switch (Settings.forgetAppHotspotLearning), and this is the
+        // one moment the driver needs to hear of it: said even with BLYD's other messages off.
+        ToastUtils.showToast(this, getString(R.string.app_hotspot_direct_off), Toast.LENGTH_LONG, force = true)
         dismissRendererConfirmBanner()
         recreateProjectionView()
     }
@@ -728,6 +736,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         reason: String,
         onYes: (() -> Unit)? = null,
         onSwitch: (() -> Unit)? = null,
+        questionRes: Int = R.string.renderer_confirm_question,
+        yesRes: Int = R.string.renderer_confirm_yes,
+        switchRes: Int = R.string.renderer_confirm_switch,
     ) {
         runOnUiThread {
             if (rendererBanner != null || rendererConfirmResolved) return@runOnUiThread
@@ -749,12 +760,12 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 setPadding(dp(16), dp(10), dp(16), dp(10))
             }
             val label = TextView(this).apply {
-                text = getString(R.string.renderer_confirm_question)
+                text = getString(questionRes)
                 setTextColor(Color.WHITE)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val yes = Button(this).apply {
-                text = getString(R.string.renderer_confirm_yes)
+                text = getString(yesRes)
                 setOnClickListener {
                     if (onYes != null) {
                         onYes()
@@ -766,7 +777,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 }
             }
             val switch = Button(this).apply {
-                text = getString(R.string.renderer_confirm_switch)
+                text = getString(switchRes)
                 setOnClickListener { if (onSwitch != null) onSwitch() else cycleRenderer() }
             }
             bar.addView(label)

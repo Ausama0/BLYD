@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.utils.WirelessStatus.Advice
 import com.andrerinas.openheadunit.utils.WirelessStatus.Problem
 import com.andrerinas.openheadunit.utils.WirelessStatus.Step
 
@@ -38,6 +39,22 @@ object WirelessStatusText {
         Problem.PHONE_JOIN_FAILED -> R.string.wireless_problem_phone_join_failed
         Problem.PHONE_NEVER_CONNECTED -> R.string.wireless_problem_phone_never_connected
         Problem.WIRELESS_OFF_IN_SETTINGS -> R.string.wireless_problem_wireless_off_in_settings
+    }
+
+    @StringRes
+    fun of(advice: Advice): Int = when (advice) {
+        Advice.CAR_WIFI_ON_24GHZ -> R.string.wireless_advice_car_wifi_24ghz
+    }
+
+    /** What the button under a piece of advice says. */
+    @StringRes
+    fun actionOf(advice: Advice): Int = when (advice) {
+        Advice.CAR_WIFI_ON_24GHZ -> R.string.wireless_advice_open_wifi
+    }
+
+    /** Where that button sends the driver. */
+    fun fixIntent(advice: Advice): Intent = when (advice) {
+        Advice.CAR_WIFI_ON_24GHZ -> Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
     }
 
     /**

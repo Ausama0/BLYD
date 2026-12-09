@@ -27,4 +27,7 @@
     <string name="wireless_problem_phone_join_failed">لم يتمكن الهاتف من الانضمام إلى شبكة Wi-Fi الخاصة بالسيارة.</string>
     <string name="wireless_problem_phone_never_connected">انضم الهاتف إلى شبكة Wi-Fi لكن Android Auto لم يتصل. جارٍ المحاولة مرة أخرى.</string>
     <string name="wireless_problem_wireless_off_in_settings">Wi-Fi ليس ضمن أنواع الاتصال في هذا التطبيق، لذا الاتصال اللاسلكي متوقف. فعّله من الإعدادات.</string>
+
+    <string name="wireless_advice_car_wifi_24ghz">اتصال Wi-Fi في السيارة يعمل على شبكة \u200E2.4 GHz، فيضطر Android Auto إلى مشاركتها القناة نفسها وقد تتأخر الصورة. افصل السيارة عن تلك الشبكة، أو صِلها بشبكة \u200E5 GHz (مثل نقطة اتصال الهاتف بعد ضبطها على \u200E5 GHz)، ثم اتصل من جديد.</string>
+    <string name="wireless_advice_open_wifi">إعدادات Wi-Fi السيارة</string>
 </resources>

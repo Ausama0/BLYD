@@ -91,6 +91,16 @@ class LinkLatenessTest {
         assertFalse(LinkLateness.tooSlow(stats(frames = 1_000, late = 900)))
     }
 
+    @Test fun `frames that are seconds behind are not by themselves held against the link`() {
+        // The first car, 2026-12-08: 4 to 7% of its frames more than a quarter of a second behind,
+        // the worst 4.8 s, on a link that was never silent for 1.2 s. They may have been kept back
+        // by the phone across a still screen, which is not the link's doing.
+        val stats = LinkLateness.Stats(3_000, 300, 210, 4_840L, 300_000L, 4_000_000L)
+        assertEquals(7, stats.veryLatePercent)
+        assertFalse(LinkLateness.tooSlow(stats))
+        assertEquals(0, LinkLateness.Stats(0, 0, 0, 0L, 0L, 0L).veryLatePercent)
+    }
+
     @Test fun `the summary names the bit rate and the late share`() {
         val text = LinkLateness.describe(LinkLateness.Stats(3_000, 300, 30, 412L, 60_000L, 12_500_000L), seconds = 100)
         assertEquals("link 1000 kbit/s, frames late 10% (over 250ms: 1%), mean 20ms, worst 412ms", text)

@@ -61,4 +61,19 @@ class SessionTraceTest {
         )
         assertTrue(line, line.endsWith("frames 5800; link 1100 kbit/s, frames late 2% (over 250ms: 0%), mean 9ms, worst 140ms."))
     }
+
+    @Test fun `the phone's pings close the summary when they were measured`() {
+        val with = SessionTrace.summary(
+            "wireless over wifi_direct", 61, "video shown", "H.264 1280x720 30 fps", "none", "the phone", 1158,
+            link = "link 510 kbit/s, frames late 9% (over 250ms: 4%), mean 89ms, worst 4182ms",
+            pings = "phone pings 58, late 0% (over 250ms: 0), worst 41ms",
+        )
+        assertTrue(with, with.endsWith(
+            "frames 1158; link 510 kbit/s, frames late 9% (over 250ms: 4%), mean 89ms, worst 4182ms; " +
+                "phone pings 58, late 0% (over 250ms: 0), worst 41ms."))
+        // Without them the line is what it was.
+        val without = SessionTrace.summary("USB", 3, "connected", null, null, null, 0, link = "link 1 kbit/s")
+        assertTrue(without, without.endsWith("frames 0; link 1 kbit/s."))
+        assertTrue(SessionTrace.summary("USB", 3, "connected", null, null, null, 0).endsWith("frames 0."))
+    }
 }

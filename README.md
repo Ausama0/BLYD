@@ -13,8 +13,9 @@ BLYD is a fork of [DiAuto](https://github.com/shihabal3amri/DiAuto), which is it
 work on BYD models where DiAuto only connects over USB, starting with the **Sealion 06 / Seal 6
 (DiLink 5.0, Android 12)**.
 
-> **Status: experimental.** On the Sealion 06, USB works and so does wireless over the
-> **app hotspot** route. Wi-Fi Direct has not been confirmed in a car yet, and the car hotspot
+> **Status: experimental.** On the Sealion 06, USB works, and wireless connects over the
+> **app hotspot** route and, with 1.0.7, over **Wi-Fi Direct**. Both ran on 2.4 GHz in that car,
+> where the picture stutters at times; 5 GHz has not been seen on it yet. The car hotspot
 > route cannot work where BYD locks the car's hotspot switch. New versions are tested on an
 > emulator with a stand-in phone before they are released, and each
 > [release note](https://github.com/Ausama0/BLYD/releases) says how that version was tested.
@@ -35,6 +36,11 @@ work on BYD models where DiAuto only connects over USB, starting with the **Seal
   5 GHz when a group never forms, no longer mistakes its own group for another app's, replaces a
   leftover group that nobody is using, and keeps the same network name and key every drive so the
   phone rejoins faster. On a 2.4 GHz group it asks for 720p at 30 fps.
+- From 1.0.8, the home screen says so when the car's own Wi-Fi, joined to a 2.4 GHz network,
+  holds BLYD's network to 2.4 GHz, with a button to the car's Wi-Fi settings. Once the car's
+  Wi-Fi has left 2.4 GHz, BLYD asks for a 5 GHz Wi-Fi Direct network again by itself.
+- From 1.0.8, a wireless picture no longer stays broken for seconds after a still screen: BLYD
+  used to restart a healthy video decoder there.
 - Network names are English letters and digits only (a car named in Chinese produced a name some
   phones could not join).
 - On Android 10–12, Wi-Fi Direct keeps working while the app is in the background.
@@ -54,6 +60,8 @@ work on BYD models where DiAuto only connects over USB, starting with the **Seal
 - **Map behind the wheel** (experimental): DiAuto's dashboard map, the map of Google Maps or Waze
   on the display behind the steering wheel, with a switch on the home screen and a page of its
   own in Settings. It applies to USB and to every wireless route. Not yet confirmed on DiLink 5.0.
+  From 1.0.8 a **Test picture** on that page shows, with no phone connected, whether your car
+  draws what BLYD puts on that display.
 - **Car data for Android Auto** (experimental, off by default): tells Android Auto the car's
   speed and gear, so it knows when the car is parked.
 
@@ -87,11 +95,13 @@ same page. Updating keeps your settings.
 
 1. Pair your phone in the car's Bluetooth settings.
 2. In BLYD's **Connection setup**, pick a route:
-   - **App hotspot** (start here on DiLink 5.0): allow Location and Nearby devices, keep
-     Location on, and keep BLYD on screen while the phone connects. For a smoother picture,
-     disconnect the car from other Wi-Fi networks: BLYD's hotspot shares the car's Wi-Fi radio.
+   - **App hotspot** (start here on DiLink 5.0; from 1.0.8 a new install there starts on it):
+     allow Location and Nearby devices, keep Location on, and keep BLYD on screen while the
+     phone connects. For a smoother picture, disconnect the car from other Wi-Fi networks:
+     BLYD's hotspot shares the car's Wi-Fi radio.
    - **Wi-Fi Direct**: keep the car's Wi-Fi **on** and its hotspot **off**, and Location on.
-     Not confirmed in a car yet.
+     It connects on the Sealion 06 with 1.0.7. The car's own Wi-Fi decides the band: while it
+     is joined to a 2.4 GHz network, the Wi-Fi Direct network runs on 2.4 GHz too.
    - **Car hotspot**: only where the car lets you switch its hotspot on. Switch it on (WPA2,
      English name) and enter its name and password in Connection setup.
 3. Keep BLYD on screen and press **Connect phone**. Watch the checklist.

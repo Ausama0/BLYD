@@ -371,6 +371,10 @@ class VideoDecoder(
     // phone-side pause (no input) apart from a local display stall (input flowing, nothing drawn).
     @Volatile var lastInputBytesReceivedMs: Long = 0L
 
+    // The first frame the codec has not answered yet, for the stall watchdog: "no picture for two
+    // seconds" is only a stall when input went unanswered that long. See DecoderStallCausePolicy.
+    private val unansweredInput = UnansweredInput()
+
     // True while the bundled software HEVC decoder is active. That path renders through the
     // GLES YUV sink, so the projection watchdog must not fall back to a non-GLES backend.
     val usingBundledSoftwareHevc: Boolean get() = softwareHevcDecoder != null
@@ -661,6 +665,8 @@ class VideoDecoder(
             // first sample afterwards is averaged over the whole teardown and reads near zero.
             frameCount = 0
             lastFpsLogTime = 0L
+            // A new codec owes nothing for what the last one was handed.
+            unansweredInput.forget()
             framesFed = 0L
             framesDropped = 0L
             framesRendered = 0L
@@ -964,6 +970,8 @@ class VideoDecoder(
                             // is still caught by the sync_stall watchdog.
                             logFeedDrop("")
                             notifyFrameDropped()
+                            // A codec that takes no more input is not answering either.
+                            unansweredInput.onInput(SystemClock.elapsedRealtime())
                         }
                     }
                 }
@@ -1699,6 +1707,9 @@ class VideoDecoder(
             val pts = ((if (arrivalNanos > 0L) arrivalNanos else System.nanoTime()) - startTime) / 1000
 
             currentCodec.queueInputBuffer(inputIndex, 0, inputBuffer.limit(), pts, flags)
+            // A picture the codec now owes an answer for. Parameter sets on their own are consumed
+            // without one, so they are left out.
+            if (flags == 0) unansweredInput.onInput(SystemClock.elapsedRealtime())
             if (isKeyframe) {
                 // Fed, not yet repaired. The picture counts as repaired at the output side, where
                 // a keyframe that arrived holed is told apart from one that decodes.
@@ -1872,6 +1883,8 @@ class VideoDecoder(
             try {
                 val outputIndex = currentCodec.dequeueOutputBuffer(bufferInfo, 10000L)
                 if (outputIndex >= 0) {
+                    // The codec is answering its input, whatever becomes of this buffer below.
+                    unansweredInput.onOutput()
                     // Catch up to the newest ready frame instead of replaying the backlog. A link
                     // that goes quiet for a few hundred milliseconds delivers what it owed in one
                     // burst; showing every frame of it walks the picture forward in slow motion and
@@ -2002,14 +2015,24 @@ class VideoDecoder(
                 }
                 if (stallGap > stallThreshold) {
                     val inputIdleGap = now - lastInputBytesReceivedMs
+                    val guardStillScreens = com.andrerinas.openheadunit.aap.SessionTrace.wirelessSession
                     val cause = DecoderStallCausePolicy.classify(
                         stallGapMs = stallGap,
                         inputIdleGapMs = inputIdleGap,
                         inputIdleThresholdMs = SYNC_STALL_THRESHOLD_MS,
                         keyframeDecodedSinceStart = keyframeRepair.keyframeDecoded,
                         sessionHasRendered = renderedThisSession,
+                        // Wireless sessions only. On the cable the two defaults are passed, with
+                        // which AWAITING_OUTPUT is never the answer: its watchdog is as it was.
+                        unansweredInputMs = if (guardStillScreens) unansweredInput.waitedMs(now) else Long.MAX_VALUE,
+                        unansweredFrames = if (guardStillScreens) unansweredInput.frames() else Int.MAX_VALUE,
                     )
-                    if (cause == DecoderStallCausePolicy.Cause.PHONE_IDLE) {
+                    if (cause == DecoderStallCausePolicy.Cause.AWAITING_OUTPUT) {
+                        // A frame came after a still screen and the codec has not had the time, or
+                        // the frames, that make silence a stall; or it is answering and the frames
+                        // are being skipped at render. Nothing to rebuild. lastOutputMs is left
+                        // alone, so input that does go unanswered is caught on a later pass.
+                    } else if (cause == DecoderStallCausePolicy.Cause.PHONE_IDLE) {
                         // Stream is idle on the phone side (no new video frames arriving).
                         // Deliberately silent: this branch used to fall through to the
                         // "restart suppressed" line below, which read as a decoder fault for a

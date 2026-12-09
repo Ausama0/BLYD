@@ -93,6 +93,8 @@ class DashboardMapTest {
 
     @Test fun `a new connection starts the report afresh`() {
         DashboardMap.Session.began(announced = true)
+        DashboardMap.Session.channelAsked()
+        DashboardMap.Session.routeReported()
         DashboardMap.Session.streamOpened()
         DashboardMap.Session.askedToDraw()
         repeat(3) { DashboardMap.Session.picture() }
@@ -100,19 +102,60 @@ class DashboardMapTest {
         assertEquals(
             "the phone was told about the dashboard; it opened the dashboard stream=yes; " +
                 "BLYD asked it to draw there=yes; pictures received=3; " +
-                "window=APP on 4:shared_fission_bg_XDJAScreenProjection_1",
+                "window=APP on 4:shared_fission_bg_XDJAScreenProjection_1; " +
+                "the phone asked for the dashboard channel=yes; the phone reported a route being navigated=yes",
             DashboardMap.Session.describe(),
         )
         DashboardMap.Session.began(announced = true)
         assertEquals(
             "the phone was told about the dashboard; it opened the dashboard stream=no; " +
-                "BLYD asked it to draw there=no; pictures received=0; window=not opened",
+                "BLYD asked it to draw there=no; pictures received=0; window=not opened; " +
+                "the phone asked for the dashboard channel=no; the phone reported a route being navigated=no " +
+                "(Android Auto draws this map only while a route is being navigated in Google Maps or Waze)",
             DashboardMap.Session.describe(),
         )
         DashboardMap.Session.began(announced = false)
         assertEquals(
             "the phone was not told about the dashboard (the switch was off when it connected)",
             DashboardMap.Session.describe(),
+        )
+    }
+
+    // The first car, 2026-12-08: told about the dashboard three times, never a stream, and the
+    // report could not say why. These two facts are what tell the causes apart.
+    @Test fun `no stream reads differently with and without a route`() {
+        val window = "APP on 3:shared_fission_bg_XDJAScreenProjection_0"
+        val parked = DashboardMap.Session.describe(true, false, false, 0, window, channelAsked = false, routeReported = false)
+        assertTrue(parked, parked.endsWith(
+            "window=$window; the phone asked for the dashboard channel=no; " +
+                "the phone reported a route being navigated=no (${DashboardMap.Session.NO_ROUTE_NOTE})"))
+
+        // With a route and still no stream the note would be wrong, so it is not said.
+        val navigating = DashboardMap.Session.describe(true, false, false, 0, window, channelAsked = false, routeReported = true)
+        assertTrue(navigating, navigating.endsWith("the phone reported a route being navigated=yes"))
+
+        // A stream that came needs no note either, route or not.
+        val streaming = DashboardMap.Session.describe(true, true, true, 12, window, channelAsked = true, routeReported = false)
+        assertTrue(streaming, streaming.endsWith("the phone reported a route being navigated=no"))
+    }
+
+    // The one thing about the dashboard only the driver can say, kept for the report.
+    @Test fun `the test picture's line carries the window and the driver's answer`() {
+        val where = "APP on 3:shared_fission_bg_XDJAScreenProjection_0 (1920x720)"
+        assertEquals(
+            "2026-12-10 18:22: shown as $where; the driver saw it=yes",
+            DashboardMap.TestPicture.shown("2026-12-10 18:22", where, seen = true),
+        )
+        assertTrue(DashboardMap.TestPicture.shown("t", where, seen = false).endsWith("the driver saw it=no"))
+        // Closed with the back key, by leaving the page, or left alone until it closed itself.
+        assertTrue(DashboardMap.TestPicture.shown("t", where, seen = null).endsWith("the driver saw it=no answer"))
+    }
+
+    @Test fun `a test picture that could not be put up says why`() {
+        assertEquals(
+            "2026-12-10 18:22: not shown (every window was refused on 3:shared_fission_bg_XDJAScreenProjection_0 (1920x720))",
+            DashboardMap.TestPicture.notShown(
+                "2026-12-10 18:22", "every window was refused on 3:shared_fission_bg_XDJAScreenProjection_0 (1920x720)"),
         )
     }
 }

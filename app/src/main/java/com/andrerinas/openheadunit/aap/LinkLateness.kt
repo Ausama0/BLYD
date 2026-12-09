@@ -31,6 +31,9 @@ class LinkLateness(private val windowMs: Long = 20_000L) {
         /** Share of frames more than [LATE_MS] behind, in percent. */
         val latePercent: Int get() = if (frames > 0) late * 100 / frames else 0
 
+        /** Share of frames more than [VERY_LATE_MS] behind, in percent. */
+        val veryLatePercent: Int get() = if (frames > 0) veryLate * 100 / frames else 0
+
         fun kbps(elapsedMs: Long): Long = if (elapsedMs > 0) bytes * 8 / elapsedMs else 0L
     }
 
@@ -132,6 +135,12 @@ class LinkLateness(private val windowMs: Long = 20_000L) {
         /**
          * Whether a session's link was too slow for what it carried: more than [TOO_LATE_PERCENT]
          * of its frames over [LATE_MS] behind. Pure, so it is unit-tested.
+         *
+         * Frames that are seconds behind are deliberately not held against the link on their own.
+         * The first car's sessions (2026-12-08) had 4 to 7% of their frames over [VERY_LATE_MS]
+         * behind, the worst 4.8 s, on a link that was never silent for 1.2 s: a frame the phone
+         * itself kept back across a still screen reads the same here as one the link kept back.
+         * [PingLateness] is what tells the two apart.
          */
         fun tooSlow(stats: Stats): Boolean =
             stats.frames >= MIN_FRAMES_TO_JUDGE && stats.latePercent > TOO_LATE_PERCENT
@@ -142,7 +151,7 @@ class LinkLateness(private val windowMs: Long = 20_000L) {
         fun describe(stats: Stats, seconds: Long): String =
             if (stats.frames == 0) "" else
                 "link ${stats.kbps(seconds * 1000)} kbit/s, frames late ${stats.latePercent}% " +
-                    "(over ${VERY_LATE_MS}ms: ${if (stats.frames > 0) stats.veryLate * 100 / stats.frames else 0}%), " +
+                    "(over ${VERY_LATE_MS}ms: ${stats.veryLatePercent}%), " +
                     "mean ${stats.meanMs}ms, worst ${stats.worstMs}ms"
     }
 }

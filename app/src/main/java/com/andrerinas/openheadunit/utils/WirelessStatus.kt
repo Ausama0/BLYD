@@ -61,6 +61,18 @@ object WirelessStatus {
         WIRELESS_OFF_IN_SETTINGS,
     }
 
+    /**
+     * Something that does not stop wireless but makes it worse, with a fix the driver can apply.
+     * Shown under the steps when no [Problem] is, with a button of its own ([WirelessStatusText]).
+     */
+    enum class Advice {
+        /**
+         * The car's own Wi-Fi is joined to a 2.4 GHz network, which keeps the network BLYD made on
+         * that channel ([CarWifiStation]).
+         */
+        CAR_WIFI_ON_24GHZ,
+    }
+
     data class State(
         val steps: Map<Step, StepState> = Step.values().associateWith { StepState.PENDING },
         /** Active problems, oldest first. The checklist shows the first; the report lists all. */
@@ -72,6 +84,8 @@ object WirelessStatus {
          * under "Wi-Fi network ready", because the band decides how smooth the picture can be.
          */
         val networkDetail: String? = null,
+        /** Advice learned from that network; see [setNetworkDetail] for how long it stays. */
+        val advice: Advice? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -98,12 +112,25 @@ object WirelessStatus {
     /** A session is up over Wi-Fi: every step happened, and nothing stands in the way. */
     fun connected() = _state.update {
         State(steps = Step.values().associateWith { StepState.OK }, problems = emptyList(), updatedAt = now(),
-            networkDetail = it.networkDetail)
+            networkDetail = it.networkDetail, advice = it.advice)
     }
 
-    /** What network the phone is given, or null when there is none. */
-    fun setNetworkDetail(detail: String?) = _state.update { s ->
-        if (s.networkDetail == detail) s else s.copy(networkDetail = detail, updatedAt = now())
+    /**
+     * What network the phone is given, or null when there is none. A network says for itself
+     * whether [advice] applies to it. With the network gone, the advice it gave stays: it is
+     * about the car's own Wi-Fi, which is still joined where it was, and ending Android Auto
+     * takes the network down just as the driver comes back to the screen that shows the advice.
+     * It ends with the next network that does not earn it, or with [clearAdvice].
+     */
+    fun setNetworkDetail(detail: String?, advice: Advice? = null) = _state.update { s ->
+        val kept = if (detail == null) s.advice else advice
+        if (s.networkDetail == detail && s.advice == kept) s
+        else s.copy(networkDetail = detail, advice = kept, updatedAt = now())
+    }
+
+    /** What the advice was about is over: the home screen saw the car's own Wi-Fi change. */
+    fun clearAdvice() = _state.update { s ->
+        if (s.advice == null) s else s.copy(advice = null, updatedAt = now())
     }
 
     /** Raise [problem] without saying which step it stopped. Repeats are ignored. */

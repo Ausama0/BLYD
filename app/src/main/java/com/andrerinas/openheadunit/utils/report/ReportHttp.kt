@@ -24,7 +24,14 @@ interface ReportHttp {
     }
 }
 
-/** [ReportHttp] over HttpURLConnection, with GitHub's answers read up to [MAX_ANSWER_BYTES]. */
+/**
+ * [ReportHttp] over HttpURLConnection, with GitHub's answers read up to [MAX_ANSWER_BYTES].
+ *
+ * An answer longer than that comes back cut. That is expected for an uploaded report, whose answer
+ * repeats the report itself: everything the app reads from it (the status, the headers, the gist's
+ * link) is in the first kilobyte, and a car's connection has better uses than downloading its own
+ * report again. Callers must not assume a long answer is whole; see [GitHubGist.parseUpload].
+ */
 class UrlConnectionReportHttp(private val timeoutMs: Int = 15_000) : ReportHttp {
     override fun post(url: String, headers: Map<String, String>, contentType: String, body: String): ReportHttp.Response {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -65,6 +72,6 @@ class UrlConnectionReportHttp(private val timeoutMs: Int = 15_000) : ReportHttp 
     }
 
     private companion object {
-        const val MAX_ANSWER_BYTES = 256 * 1024
+        const val MAX_ANSWER_BYTES = 64 * 1024
     }
 }

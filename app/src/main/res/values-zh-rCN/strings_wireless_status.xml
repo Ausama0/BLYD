@@ -27,4 +27,7 @@
     <string name="wireless_problem_phone_join_failed">手机无法加入车辆的 Wi-Fi 网络。</string>
     <string name="wireless_problem_phone_never_connected">手机已加入 Wi-Fi，但 Android Auto 未连接。正在重试。</string>
     <string name="wireless_problem_wireless_off_in_settings">Wi-Fi 不在此应用的连接类型中，因此无线连接已关闭。请在设置中开启。</string>
+
+    <string name="wireless_advice_car_wifi_24ghz">车辆自身的 Wi-Fi 连接在 2.4 GHz 网络上，Android Auto 只能与它共用同一信道，画面可能会延迟。请让车辆断开该网络，或改连 5 GHz 网络（例如把手机热点设为 5 GHz），然后重新连接。</string>
+    <string name="wireless_advice_open_wifi">车辆 Wi-Fi 设置</string>
 </resources>

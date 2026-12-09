@@ -47,9 +47,22 @@ object DecoderStallCausePolicy {
      */
     const val KEYFRAME_STARVATION_PATIENCE_MS = 15_000L
 
+    /**
+     * Pictures that must be waiting on the codec before its silence can be a stall: one a decoder
+     * may hold back until the next arrives, the one that has only just arrived, and one more. A
+     * stream that is moving reaches it in a tenth of a second.
+     */
+    const val MIN_UNANSWERED_FRAMES = 3
+
     enum class Cause {
         /** The phone has stopped sending. Not a decoder fault and never was; the caller stays silent. */
         PHONE_IDLE,
+
+        /**
+         * The picture stood still and has only just moved again: the frames that ended the pause
+         * have not had the time a decoder needs. Not a fault; the caller looks again on its next pass.
+         */
+        AWAITING_OUTPUT,
 
         /**
          * Input is arriving, but no keyframe has decoded on this codec since it started, so there
@@ -70,6 +83,27 @@ object DecoderStallCausePolicy {
      * @param sessionHasRendered whether any frame at all has rendered this session. A cold start that
      *   has never rendered stays on the ordinary path deliberately: there the codec type is still
      *   unproven, and the rebuild is what reaches the one-time fallback to the other codec.
+     * @param unansweredInputMs how long ago the first picture went into the codec that it has not
+     *   answered with any output ([UnansweredInput]).
+     * @param unansweredFrames how many pictures are waiting like that. The defaults of both are
+     *   "long ago" and "many", which is the rule as it was.
+     *
+     * ### Why the last two exist
+     *
+     * [stallGapMs] counts from the last picture, so on a screen that stood still it is long before
+     * any frame is owed. The caller restarts that clock every [inputIdleThresholdMs] while the phone
+     * is idle, which leaves a moment at the end of each such stretch where "no output for two
+     * seconds" and "input arrived just now" are both true of a decoder with nothing wrong: a frame
+     * that lands a few milliseconds before the clock runs out, or a unit a codec never answers
+     * (parameter sets on their own). That was read as a stall and the codec was rebuilt, which
+     * costs the picture until the phone sends a keyframe. A car's report of 2026-12-08 has a
+     * rebuild 17 ms past the mark on a decoder that showed every other frame within 94 ms of its
+     * arrival, and the picture stayed broken for 5.5 s.
+     *
+     * A stall is pictures going unanswered for the whole threshold, so that is what is asked now.
+     * The count is there for a decoder that keeps one frame back until the next arrives: after a
+     * still screen its oldest unanswered picture is as old as the pause, and the picture that ends
+     * the pause makes two. [MIN_UNANSWERED_FRAMES] is one more than that.
      */
     fun classify(
         stallGapMs: Long,
@@ -77,8 +111,13 @@ object DecoderStallCausePolicy {
         inputIdleThresholdMs: Long,
         keyframeDecodedSinceStart: Boolean,
         sessionHasRendered: Boolean,
+        unansweredInputMs: Long = Long.MAX_VALUE,
+        unansweredFrames: Int = Int.MAX_VALUE,
     ): Cause {
         if (inputIdleGapMs > inputIdleThresholdMs) return Cause.PHONE_IDLE
+        if (unansweredInputMs < inputIdleThresholdMs || unansweredFrames < MIN_UNANSWERED_FRAMES) {
+            return Cause.AWAITING_OUTPUT
+        }
         if (keyframeDecodedSinceStart) return Cause.STALLED
         if (!sessionHasRendered) return Cause.STALLED
         if (stallGapMs >= KEYFRAME_STARVATION_PATIENCE_MS) return Cause.STALLED

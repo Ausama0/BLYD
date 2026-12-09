@@ -12,5 +12,9 @@
     <string name="app_hotspot_toast_unsupported">在此车辆上，BLYD 热点使用的安全类型无法告知 Android Auto。请改选 Wi-Fi Direct。</string>
     <string name="app_hotspot_toast_gave_up">BLYD 热点无法启动。请保持 BLYD 打开并点击连接重试，或选择 Wi-Fi Direct。</string>
     <string name="app_hotspot_boost">更快的应用热点</string>
-    <string name="app_hotspot_boost_description">连接快约 3 秒，画面直接送到显示屏，并向手机提供 60 fps。如果其中任何一项在您的车上不起作用，BLYD 会自动恢复。关闭后与 BLYD 1.0.6 的行为完全相同。</string>
+    <string name="app_hotspot_boost_description">连接快约 3 秒，画面直接送到显示屏，并向手机提供 60 fps。如果其中任何一项在您的车上不起作用，BLYD 会自动恢复。关闭后与 BLYD 1.0.6 的行为完全相同；关闭再打开则重新开始。</string>
+    <string name="app_hotspot_direct_question">您能在这块屏幕上看到 Android Auto 吗？</string>
+    <string name="app_hotspot_direct_yes">能看到</string>
+    <string name="app_hotspot_direct_no">看不到，屏幕是黑的</string>
+    <string name="app_hotspot_direct_off">BLYD 已恢复为平常的画面显示方式。要再次尝试更快的方式，请在设置中关闭再打开“更快的应用热点”。</string>
 </resources>

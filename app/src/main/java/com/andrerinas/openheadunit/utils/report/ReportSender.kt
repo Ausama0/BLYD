@@ -70,7 +70,8 @@ class ReportSender(
                 val answer = withContext(io) {
                     http.post(GitHubGist.URL, GitHubGist.headers(credential, userAgent), ReportHttp.JSON, body)
                 }
-                when (val result = GitHubGist.parseUpload(answer.status, answer.body, answer.headers["x-ratelimit-remaining"])) {
+                when (val result = GitHubGist.parseUpload(
+                    answer.status, answer.body, answer.headers["x-ratelimit-remaining"], answer.headers["location"])) {
                     is UploadResult.Created -> {
                         AppLog.i("GitHubReport: report uploaded as a secret gist")
                         return Outcome.Sent(result.htmlUrl)

@@ -53,17 +53,42 @@ object GitHubGist {
         "User-Agent" to userAgent,
     )
 
+    /** Where a signed-in driver finds every gist of theirs, for a created gist whose own link could not be read. */
+    const val GISTS_PAGE = "https://gist.github.com/"
+
+    // The gist's own page, as GitHub's answer names it near its start. Only gist.github.com is taken,
+    // so the page of the account (also an "html_url", further down) can never be mistaken for it.
+    // GitHub writes the slashes of a link plainly; a JSON writer may also escape each one, so both
+    // spellings are read. Text inside a file's content cannot match: its quotes are all escaped.
+    private val HTML_URL = Regex("\"html_url\"\\s*:\\s*\"(https:\\\\?/\\\\?/gist\\.github\\.com(?:\\\\?/[A-Za-z0-9_.-]+)+)\"")
+    private val API_GIST = Regex("^https://api\\.github\\.com/gists/([0-9A-Fa-f]+)$")
+
     /**
      * Reads the answer to a gist upload. [rateLimitRemaining] is the x-ratelimit-remaining header,
-     * which tells a 403 for too many requests apart from a 403 for a refused sign-in.
+     * which tells a 403 for too many requests apart from a 403 for a refused sign-in. [location] is
+     * the Location header, which names the new gist too.
+     *
+     * GitHub's answer to a created gist repeats the whole report after a few hundred bytes of
+     * links, so for a long report it is longer than this app reads ([UrlConnectionReportHttp]) and
+     * arrives cut: no longer JSON. Up to BLYD 1.0.7 a cut answer was shown as "upload failed"
+     * although the gist existed, and every Retry made another copy (three in one minute from one
+     * car on 2026-12-08, 257 KB each). So the link is also looked for as text, then in the
+     * Location header, and a 201 with neither still counts as sent: 201 is GitHub saying it exists.
      */
-    fun parseUpload(status: Int, body: String, rateLimitRemaining: String?): UploadResult {
+    fun parseUpload(status: Int, body: String, rateLimitRemaining: String?, location: String? = null): UploadResult {
         val json = try { JSONObject(body) } catch (_: JSONException) { null }
         val message = json?.optString("message").orEmpty()
         return when {
-            status == 201 || status == 200 -> json?.optString("html_url")?.takeIf { it.startsWith("https://") }
-                ?.let { UploadResult.Created(it) }
-                ?: UploadResult.Failed("answer without a link (HTTP $status)")
+            status == 201 || status == 200 -> {
+                val link = json?.optString("html_url")?.takeIf { it.startsWith("https://") }
+                    ?: HTML_URL.find(body)?.groupValues?.get(1)?.replace("\\/", "/")
+                    ?: location?.let { API_GIST.find(it.trim()) }?.let { GISTS_PAGE + it.groupValues[1] }
+                when {
+                    link != null -> UploadResult.Created(link)
+                    status == 201 -> UploadResult.Created(GISTS_PAGE)
+                    else -> UploadResult.Failed("answer without a link (HTTP $status)")
+                }
+            }
             status == 401 -> UploadResult.CredentialRejected(status)
             status == 403 || status == 429 ->
                 if (status == 429 || rateLimitRemaining == "0" || message.contains("rate limit", ignoreCase = true))

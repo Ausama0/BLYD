@@ -12,5 +12,9 @@
     <string name="app_hotspot_toast_unsupported">En este coche, el punto de acceso de BLYD usa un tipo de seguridad que no se puede comunicar a Android Auto. Elige Wi-Fi Direct en su lugar.</string>
     <string name="app_hotspot_toast_gave_up">No se pudo iniciar el punto de acceso de BLYD. Mantén BLYD abierto y pulsa Conectar para volver a intentarlo, o elige Wi-Fi Direct.</string>
     <string name="app_hotspot_boost">Punto de acceso de la app más rápido</string>
-    <string name="app_hotspot_boost_description">Se conecta unos 3 segundos antes, envía la imagen directamente a la pantalla y ofrece 60 fps al teléfono. BLYD vuelve atrás por sí solo si algo de esto no funciona en tu coche. Desactívalo para obtener exactamente lo que hacía BLYD 1.0.6.</string>
+    <string name="app_hotspot_boost_description">Se conecta unos 3 segundos antes, envía la imagen directamente a la pantalla y ofrece 60 fps al teléfono. BLYD vuelve atrás por sí solo si algo de esto no funciona en tu coche. Desactívalo para obtener exactamente lo que hacía BLYD 1.0.6, o desactívalo y vuelve a activarlo para empezar de cero.</string>
+    <string name="app_hotspot_direct_question">¿Ves Android Auto en esta pantalla?</string>
+    <string name="app_hotspot_direct_yes">Sí, lo veo</string>
+    <string name="app_hotspot_direct_no">No, está en negro</string>
+    <string name="app_hotspot_direct_off">BLYD ha vuelto a su forma habitual de dibujar la imagen. Para probar de nuevo la forma más rápida, desactiva y vuelve a activar «Punto de acceso de la app más rápido» en Ajustes.</string>
 </resources>

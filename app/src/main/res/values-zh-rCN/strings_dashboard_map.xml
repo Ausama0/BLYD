@@ -11,4 +11,12 @@
     <string name="dashboard_map_options">地图选项</string>
     <string name="dashboard_map_applies_next">本页的更改从下次连接起生效。</string>
     <string name="dashboard_map_unavailable">BLYD 在这台车机上没有找到可以显示地图的仪表盘。</string>
+    <string name="dashboard_test_title">测试画面</string>
+    <string name="dashboard_test_row_hint">在方向盘后面的仪表盘上显示一幅测试画面。不需要手机。请在停车时使用。</string>
+    <string name="dashboard_test_question">方向盘后面的仪表盘上现在有一幅带有 BLYD 字样的蓝色测试画面，在您回答之前会一直显示。\n\n什么都没有？请通过方向盘菜单将仪表盘设为小屏或全屏导航，然后再看一次。\n\n您看到测试画面了吗？</string>
+    <string name="dashboard_test_yes">看到了</string>
+    <string name="dashboard_test_no">没有</string>
+    <string name="dashboard_test_seen">很好：您的车能显示 BLYD 在那里绘制的内容。手机上的 Google 地图或 Waze 正在导航时，地图才会出现。</string>
+    <string name="dashboard_test_not_seen">您的车没有显示 BLYD 的画面。请在“设置”›“诊断”中发送报告：其中会说明这次测试的结果。</string>
+    <string name="dashboard_test_refused">您的车不允许 BLYD 在仪表盘上打开窗口。请在“设置”›“诊断”中发送报告。</string>
 </resources>

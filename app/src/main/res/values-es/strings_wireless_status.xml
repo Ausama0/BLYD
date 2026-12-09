@@ -27,4 +27,7 @@
     <string name="wireless_problem_phone_join_failed">El teléfono no pudo conectarse a la red Wi-Fi del coche.</string>
     <string name="wireless_problem_phone_never_connected">El teléfono se conectó al Wi-Fi, pero Android Auto no se conectó. Reintentando.</string>
     <string name="wireless_problem_wireless_off_in_settings">Wi-Fi no está entre los tipos de conexión de esta aplicación, así que la conexión inalámbrica está desactivada. Actívala en Configuración.</string>
+
+    <string name="wireless_advice_car_wifi_24ghz">El Wi-Fi del coche está conectado a una red de 2,4 GHz y Android Auto tiene que compartir ese canal, por lo que la imagen puede ir con retraso. Desconecta el coche de esa red, o conéctalo a una de 5 GHz (por ejemplo, el punto de acceso del teléfono en 5 GHz), y vuelve a conectar.</string>
+    <string name="wireless_advice_open_wifi">Wi-Fi del coche</string>
 </resources>

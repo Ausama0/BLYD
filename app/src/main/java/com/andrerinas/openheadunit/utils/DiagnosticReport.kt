@@ -64,6 +64,8 @@ object DiagnosticReport {
             appendLine("--- Wireless checklist at report time ---")
             appendLine("Steps: " + WirelessStatus.Step.values().joinToString { "${it.name.lowercase()}=${checklist.steps[it]?.name?.lowercase()}" })
             appendLine("Problems: " + checklist.problems.joinToString { it.name.lowercase() }.ifEmpty { "none" })
+            appendLine("Network: " + (checklist.networkDetail ?: "none") +
+                (checklist.advice?.let { "; advice shown: ${it.name.lowercase()}" } ?: ""))
             appendLine("--- Hotspot and network interfaces at report time (read-only) ---")
             HotspotNetworkProbe.report(context).forEach { appendLine(it) }
             appendLine("--- Recent app logs (up to 6000 lines) ---")

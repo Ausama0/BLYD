@@ -86,4 +86,19 @@ class P2pIdleGroupTakeoverTest {
         assertFalse("the car moved to 5 GHz", NativeBandFailurePolicy.stillRefused(2417, stationMhzNow = 5180))
         assertFalse("never refused", NativeBandFailurePolicy.stillRefused(null, stationMhzNow = 2417))
     }
+
+    @Test
+    fun `a group that is up is worth making again only once the unit's own Wi-Fi has moved`() {
+        // The first car, 2026-12-08: 5 GHz refused with the car joined on 2412 MHz.
+        assertFalse("still on that network", NativeBandFailurePolicy.worthAskingAgain(2412, stationMhzNow = 2412))
+        assertTrue("the driver disconnected it", NativeBandFailurePolicy.worthAskingAgain(2412, stationMhzNow = 0))
+        assertTrue("the driver moved it to 5 GHz", NativeBandFailurePolicy.worthAskingAgain(2412, stationMhzNow = 5180))
+        assertFalse("5 GHz was never refused", NativeBandFailurePolicy.worthAskingAgain(null, stationMhzNow = 0))
+        // Refused again with the car's Wi-Fi off every network: nothing more to try until it joins one.
+        assertFalse(NativeBandFailurePolicy.worthAskingAgain(0, stationMhzNow = 0))
+        assertTrue("then it joined a 5 GHz network", NativeBandFailurePolicy.worthAskingAgain(0, stationMhzNow = 5180))
+        // Another 2.4 GHz channel holds the radio just the same (2412 then 2417 MHz on that car).
+        assertFalse(NativeBandFailurePolicy.worthAskingAgain(2412, stationMhzNow = 2417))
+        assertFalse("back on 2.4 GHz after a refusal off every network", NativeBandFailurePolicy.worthAskingAgain(0, stationMhzNow = 2412))
+    }
 }

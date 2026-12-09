@@ -201,7 +201,40 @@ internal class ClusterMapScreen(
          * screen is stopped with it, so the map would vanish whenever the camera or another app
          * comes to the front; the first two belong to the app and stay up until the session ends.
          */
-        private enum class Owner { OVERLAY, APP, SCREEN }
+        internal enum class Owner { OVERLAY, APP, SCREEN }
+
+        /**
+         * Opens [make]'s window on the dashboard [display] as the first [Owner] the firmware
+         * accepts, or returns null when it refuses them all. [context] is the screen that asks,
+         * and [label] names the window in the log. The map and its test picture
+         * ([ClusterTestPicture]) both come through here, so the test gets exactly the window the
+         * map would get.
+         */
+        internal fun <T : Presentation> openOn(
+            context: Context, display: Display, label: String, make: (Context) -> T,
+        ): Pair<T, Owner>? {
+            val app = context.applicationContext
+            val owners = buildList {
+                // "Display over other apps" lets the window outlive DiAuto's screen for certain.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && AppPermissions.isOverlayGranted(app)) add(Owner.OVERLAY)
+                // Without it, a presentation of the app's own is accepted on many firmwares.
+                add(Owner.APP)
+                add(Owner.SCREEN)
+            }
+            for (owner in owners) {
+                val screen = make(if (owner == Owner.SCREEN) context else app)
+                if (owner == Owner.OVERLAY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    screen.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                }
+                val shown = runCatching { screen.show() }
+                    .onFailure { AppLog.w("$label: $owner window refused on ${display.name}: ${it.message}") }
+                    .isSuccess
+                if (shown) return screen to owner
+                // A refused window may have been half created; close it so nothing of it runs on.
+                runCatching { screen.dismiss() }
+            }
+            return null
+        }
 
         /** What [show] was last called with, so the map can move layers when the cluster theme changes. */
         private var showContext: java.lang.ref.WeakReference<Context>? = null
@@ -316,33 +349,17 @@ internal class ClusterMapScreen(
             }
             val profile = ClusterDisplayServices.profile(context, settings)
             val app = context.applicationContext
-            val owners = buildList {
-                // "Display over other apps" lets the window outlive DiAuto's screen for certain.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && AppPermissions.isOverlayGranted(app)) add(Owner.OVERLAY)
-                // Without it, a presentation of the app's own is accepted on many firmwares.
-                add(Owner.APP)
-                add(Owner.SCREEN)
-            }
-            for (owner in owners) {
-                val screen = ClusterMapScreen(if (owner == Owner.SCREEN) context else app, display, profile)
-                if (owner == Owner.OVERLAY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    screen.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                }
-                val shown = runCatching { screen.show() }
-                    .onFailure { AppLog.w("ClusterMap: $owner window refused on ${display.name}: ${it.message}") }
-                    .isSuccess
-                if (shown) {
-                    current = screen
-                    currentOwner = owner
-                    AppLog.i("ClusterMap: shown as $owner window" +
-                        if (owner == Owner.SCREEN) " (closes when BLYD's screen is hidden)" else "")
-                    note("$owner on ${display.displayId}:${display.name}")
-                    startMonitor(app)
-                    clusterState?.let(::onClusterState)
-                    return
-                }
-                // A refused window may have been half created; close it so nothing of it runs on.
-                runCatching { screen.dismiss() }
+            val opened = openOn(context, display, "ClusterMap") { ClusterMapScreen(it, display, profile) }
+            if (opened != null) {
+                val (screen, owner) = opened
+                current = screen
+                currentOwner = owner
+                AppLog.i("ClusterMap: shown as $owner window" +
+                    if (owner == Owner.SCREEN) " (closes when BLYD's screen is hidden)" else "")
+                note("$owner on ${display.displayId}:${display.name}")
+                startMonitor(app)
+                clusterState?.let(::onClusterState)
+                return
             }
             note("none: every window was refused on ${display.displayId}:${display.name}")
         }

@@ -434,9 +434,16 @@ class LocalHotspotCredentialsProvider(private val context: Context, private val 
                                 ready = credentials
                                 readySinceMs = SystemClock.elapsedRealtime()
                                 servingBand = band
+                                // A hotspot kept on 2.4 GHz while the car's own Wi-Fi is joined
+                                // there shares that network's channel; the home screen says how
+                                // the driver can end that.
+                                val heldBack = band != Band.GHZ_5 &&
+                                    com.andrerinas.openheadunit.utils.CarWifiStation.holdsNetworkOn24Ghz(
+                                        com.andrerinas.openheadunit.utils.CarWifiStation.mhz(context), liveMhz ?: 0)
                                 com.andrerinas.openheadunit.utils.WirelessStatus.setNetworkDetail(
                                     "App hotspot · ${band.label}" + (liveMhz?.let { " ($it MHz)" } ?: "") +
-                                        (if (band == Band.GHZ_5) "" else " · picture limited for this link")
+                                        (if (band == Band.GHZ_5) "" else " · picture limited for this link"),
+                                    if (heldBack) com.andrerinas.openheadunit.utils.WirelessStatus.Advice.CAR_WIFI_ON_24GHZ else null
                                 )
                                 AppLog.i("LocalHotspot: ready on ${candidate.name} band=${band.label}" +
                                     (liveMhz?.let { " ($it MHz)" } ?: "") + "; " +

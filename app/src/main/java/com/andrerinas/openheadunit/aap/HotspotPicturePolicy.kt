@@ -15,12 +15,18 @@ import com.andrerinas.openheadunit.utils.AppLog
  * the same size, margins and density, so the layout and the touch mapping do not depend on which
  * it takes.
  *
- * It takes itself back in two ways, both per app install and both visible in the report:
+ * It takes itself back in three ways. The first two are per app install; all are named in the log
+ * and the first two in the report:
  *  - the phone hangs up before any picture after the double offer ([WirelessVideoFallback.isRefusal]):
  *    the next sessions get the single 30 fps offer of 1.0.6, at once and for [PENDING_KEEP_MS];
  *    when that then shows a picture it is kept for [REFUSED_KEEP_MS];
  *  - a session at 60 fps whose frames arrived late ([LinkLateness.tooSlow]): the next sessions get
- *    the single 30 fps offer for [SLOW_KEEP_MS], then 60 is tried again.
+ *    the single 30 fps offer for [SLOW_KEEP_MS], then 60 is tried again;
+ *  - the car's own Wi-Fi is joined to a 2.4 GHz network when the session starts (BLYD 1.0.8): the
+ *    hotspot shares that network's channel, and on the first car that ran the double offer that
+ *    way (2026-12-08, the phone picked 60) a tenth of the frames came more than 100 ms behind.
+ *    That session gets 30 fps, which is what Wi-Fi Direct on 2.4 GHz gets; the next one is judged
+ *    afresh, so 60 comes back by itself once the car leaves that network.
  *
  * A fps limit of 30 in Settings, or the boost switch off, gives the single offer of 1.0.6.
  */
@@ -62,8 +68,14 @@ object HotspotPicturePolicy {
     /** Pure. A clock that went backwards keeps the memory. */
     fun within(atMs: Long, nowMs: Long, keepMs: Long): Boolean = atMs > 0L && nowMs - atMs < keepMs
 
-    /** Why the 60 fps offer is being held back now, or null when it is not. */
-    fun holdReason(nowMs: Long = System.currentTimeMillis()): String? {
+    const val SHARED_CHANNEL_REASON = "the car's own Wi-Fi is on a 2.4 GHz network, and the hotspot shares its channel"
+
+    /**
+     * Why the 60 fps offer is being held back now, or null when it is not. [carWifiOn24Ghz] is
+     * [com.andrerinas.openheadunit.utils.CarWifiStation] as the session starts; it needs no memory.
+     */
+    fun holdReason(nowMs: Long = System.currentTimeMillis(), carWifiOn24Ghz: Boolean = false): String? {
+        if (carWifiOn24Ghz) return SHARED_CHANNEL_REASON
         val prefs = store ?: return null
         return when {
             within(prefs.getLong(KEY_REFUSED, 0L), nowMs, REFUSED_KEEP_MS) ->

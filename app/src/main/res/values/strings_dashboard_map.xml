@@ -11,4 +11,12 @@
     <string name="dashboard_map_options">Map options</string>
     <string name="dashboard_map_applies_next">Changes on this page apply from the next connection.</string>
     <string name="dashboard_map_unavailable">BLYD found no display behind the steering wheel that it can use on this head unit.</string>
+    <string name="dashboard_test_title">Test picture</string>
+    <string name="dashboard_test_row_hint">Puts a test picture on the display behind the steering wheel. No phone is needed. Use it while parked.</string>
+    <string name="dashboard_test_question">A blue test picture with the word BLYD is now on the display behind the steering wheel. It stays there until you answer.\n\nNothing there? With the steering-wheel menu, set that display to Small or Full screen navi and look again.\n\nDo you see the test picture?</string>
+    <string name="dashboard_test_yes">Yes, I see it</string>
+    <string name="dashboard_test_no">No</string>
+    <string name="dashboard_test_seen">Good: your car shows what BLYD draws there. The map itself appears while a route is running in Google Maps or Waze on your phone.</string>
+    <string name="dashboard_test_not_seen">Your car did not show BLYD\'s picture. Please send a report from Settings › Diagnostics: it says how this test went.</string>
+    <string name="dashboard_test_refused">Your car did not let BLYD open a window on that display. Please send a report from Settings › Diagnostics.</string>
 </resources>

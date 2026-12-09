@@ -249,6 +249,8 @@ class AapService : Service(), UsbReceiver.Listener {
     private var accessoryHandshakeFailures = 0
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    /** Held next to [wifiLock] by a wireless session only (WirelessWifiLockPolicy). */
+    private var lowLatencyWifiLock: WifiManager.WifiLock? = null
 
     private var wifiReadyCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -1642,6 +1644,36 @@ class AapService : Service(), UsbReceiver.Listener {
     }
 
     /** Starts [WirelessServer] if the user has configured server WiFi mode. */
+    /**
+     * The home screen saw the car's own Wi-Fi leave the 2.4 GHz network it had warned about. The
+     * driver is looking at the screen, so the group is made again now rather than at the next
+     * re-arming, when [RadioFreedPolicy] says nobody is using it. The restart is the one a
+     * Connect press makes after the listeners have closed.
+     */
+    private fun remakeWifiDirectIfRadioFreed() {
+        val settings = App.provide(this).settings
+        val native = WirelessScopePolicy.effectiveMode(settings.wifiConnectionMode, settings.connectionModes) == 3 &&
+            activeWifiMode == 3 && nativeTransport() == NativeTransport.WIFI_DIRECT &&
+            activeNativeTransport == NativeTransport.WIFI_DIRECT
+        val steps = com.andrerinas.openheadunit.utils.WirelessStatus.state.value.steps
+        val ok = com.andrerinas.openheadunit.utils.WirelessStatus.StepState.OK
+        val phoneOnItsWay = steps[com.andrerinas.openheadunit.utils.WirelessStatus.Step.PHONE_ANSWERED] == ok ||
+            steps[com.andrerinas.openheadunit.utils.WirelessStatus.Step.PHONE_JOINED] == ok
+        val p2p = wifiDirectManager
+        if (p2p == null || !RadioFreedPolicy.remakeGroup(
+                nativeWifiDirect = native,
+                sessionBusy = commManager.isBusy,
+                phoneOnItsWay = phoneOnItsWay,
+                wouldAskForFiveGhzAgain = p2p.wouldAskForFiveGhzAgain(),
+            )
+        ) {
+            AppLog.d("AapService: the car's own Wi-Fi changed; the wireless network is kept as it is.")
+            return
+        }
+        // The re-arming drops the group itself, for the same reason (see initWifiMode).
+        initWifiMode(force = true)
+    }
+
     private fun initWifiMode(force: Boolean = false) {
         // Every automatic entry point lands here, including the Bluetooth auto-start that fires
         // when the phone comes into range — which on a looping unit would walk straight back into
@@ -1681,6 +1713,13 @@ class AapService : Service(), UsbReceiver.Listener {
         val usesWifiDirect = WifiModePolicy.usesWifiDirect(mode, strategy, nativeTransport())
         if (!usesWifiDirect) {
             AppLog.i("AapService: New mode does not use WiFi Direct. Stopping WifiDirectManager...")
+            wifiDirectManager?.stop()
+        } else if (mode == 3 && !commManager.isBusy && wifiDirectManager?.wouldAskForFiveGhzAgain() == true) {
+            // A group that is up is kept across a re-arming, which is what makes reconnecting
+            // quick. One exception: it sits on 2.4 GHz because the car's own Wi-Fi was joined
+            // there, and that Wi-Fi has left 2.4 GHz since. Kept, it would stay on that channel
+            // until the app was restarted; dropped here, the start below asks for 5 GHz again.
+            AppLog.i("AapService: the car's own Wi-Fi has left the 2.4 GHz channel that held the Wi-Fi Direct group. Making the group again so that 5 GHz is asked for.")
             wifiDirectManager?.stop()
         }
         // The system hotspot can carry another app's session. Bluetooth auto-start must not
@@ -1765,6 +1804,37 @@ class AapService : Service(), UsbReceiver.Listener {
             wifiLock?.acquire()
             AppLog.i("WifiLock acquired (HIGH_PERF)")
         }
+        tendLowLatencyWifiLock()
+    }
+
+    /**
+     * A wireless session also asks for Android's low-latency Wi-Fi mode (WirelessWifiLockPolicy);
+     * the cable never does, and gives it back if a wireless session somehow left it held.
+     */
+    private fun tendLowLatencyWifiLock() {
+        if (!WirelessWifiLockPolicy.addsLowLatency(commManager.isWirelessSession, Build.VERSION.SDK_INT)) {
+            releaseLowLatencyWifiLock()
+            return
+        }
+        runCatching {
+            if (lowLatencyWifiLock == null) {
+                val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                lowLatencyWifiLock = wifiManager
+                    .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "BLYD:WirelessLowLatency")
+                    .apply { setReferenceCounted(false) }
+            }
+            if (lowLatencyWifiLock?.isHeld == false) {
+                lowLatencyWifiLock?.acquire()
+                AppLog.i("WifiLock acquired (LOW_LATENCY, wireless session): in force while the car's own Wi-Fi is joined to a network and BLYD is on screen.")
+            }
+        }.onFailure { AppLog.w("WifiLock (LOW_LATENCY) could not be taken: ${it.message}") }
+    }
+
+    private fun releaseLowLatencyWifiLock() {
+        if (lowLatencyWifiLock?.isHeld == true) {
+            runCatching { lowLatencyWifiLock?.release() }
+            AppLog.i("WifiLock released (LOW_LATENCY)")
+        }
     }
 
     private fun releaseWifiLock() {
@@ -1772,6 +1842,7 @@ class AapService : Service(), UsbReceiver.Listener {
             wifiLock?.release()
             AppLog.i("WifiLock released")
         }
+        releaseLowLatencyWifiLock()
     }
 
     /**
@@ -1988,6 +2059,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 }
             }
             ACTION_STOP_WIRELESS         -> stopWirelessServer()
+            ACTION_CAR_WIFI_CHANGED      -> remakeWifiDirectIfRadioFreed()
             ACTION_NATIVE_AA_POKE        -> {
                 val mac = intent?.getStringExtra(EXTRA_MAC)
                 if (mac != null) {
@@ -3449,6 +3521,7 @@ class AapService : Service(), UsbReceiver.Listener {
         const val ACTION_BT_AUTO_START              = "com.andrerinas.openheadunit.ACTION_BT_AUTO_START"
         const val ACTION_START_WIRELESS_SCAN       = "com.andrerinas.openheadunit.ACTION_START_WIRELESS_SCAN"
         const val ACTION_STOP_WIRELESS             = "com.andrerinas.openheadunit.ACTION_STOP_WIRELESS"
+        const val ACTION_CAR_WIFI_CHANGED          = "com.andrerinas.openheadunit.ACTION_CAR_WIFI_CHANGED"
         const val ACTION_NATIVE_AA_POKE            = "com.andrerinas.openheadunit.ACTION_NATIVE_AA_POKE"
         const val ACTION_NEARBY_CONNECT             = "com.andrerinas.openheadunit.ACTION_NEARBY_CONNECT"
         const val ACTION_CHECK_USB                 = "com.andrerinas.openheadunit.ACTION_CHECK_USB"

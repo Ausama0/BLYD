@@ -163,6 +163,9 @@ class AapNavigation(
     }
 
     private fun updateClusterStatus(status: NavigationStatus.NavigationClusterStatus) {
+        if (status.status == NavigationStatus.NavigationClusterStatus.NavigationStatusEnum.ACTIVE ||
+            status.status == NavigationStatus.NavigationClusterStatus.NavigationStatusEnum.REROUTING
+        ) com.andrerinas.openheadunit.hud.DashboardMap.Session.routeReported()
         val now = helper.nowElapsedRealtimeMs()
         val newStatus = AapNavigationHelper.TimedMessage(status, now)
         val previous = snapshot.clusterStatus?.payload?.status

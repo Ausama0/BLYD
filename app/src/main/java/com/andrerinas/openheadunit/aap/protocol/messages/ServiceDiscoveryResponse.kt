@@ -82,7 +82,10 @@ class ServiceDiscoveryResponse private constructor(proto: Control.ServiceDiscove
             val hotspotPicture = com.andrerinas.openheadunit.aap.HotspotPicturePolicy
             hotspotPicture.attach(context)
             val ownHotspotCap = cap == LocalHotspotPolicy.Cap.APP_HOTSPOT
-            val fullRateHold = if (ownHotspotCap) hotspotPicture.holdReason() else null
+            val fullRateHold = if (ownHotspotCap) hotspotPicture.holdReason(
+                carWifiOn24Ghz = com.andrerinas.openheadunit.utils.CarWifiStation.is24Ghz(
+                    com.andrerinas.openheadunit.utils.CarWifiStation.mhz(context))
+            ) else null
             val frameRates = hotspotPicture.frameRates(
                 appHotspotCap = ownHotspotCap,
                 capped = appHotspotCap,

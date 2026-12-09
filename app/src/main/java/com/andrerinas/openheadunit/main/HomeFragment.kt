@@ -147,6 +147,11 @@ class HomeFragment : Fragment() {
 
     private var refreshDashboardMapLine: (() -> Unit)? = null
 
+    // The advice about the car's own Wi-Fi sits under the checklist, which is below the fold on a
+    // 720 dp tall screen (the Sealion 06's is one): nobody would see it. The first time it shows
+    // on this screen it is brought into view. Problems are left where they always were.
+    private var adviceBroughtIntoView = false
+
     /**
      * The home screen's "Map behind the wheel" switch: the same choice as in Settings, and the
      * same on every connection, USB or wireless (hud/DashboardMap). It acts at once where the
@@ -299,6 +304,30 @@ class HomeFragment : Fragment() {
         val problemView = root.findViewById<TextView>(R.id.wireless_problem)
         val fix = root.findViewById<MaterialButton>(R.id.wireless_fix)
         val problem = state.problems.firstOrNull()
+        val advice = state.advice
+        if (problem == null && advice != null) {
+            // Nothing stops the connection, but the link it runs on is a slow one and the driver
+            // can change that: say so in the same place a problem would be, with its own button.
+            problemView.visibility = View.VISIBLE
+            problemView.setText(WirelessStatusText.of(advice))
+            problemView.setTextColor(bad)
+            fix.visibility = View.VISIBLE
+            fix.setText(WirelessStatusText.actionOf(advice))
+            val intent = WirelessStatusText.fixIntent(advice)
+            fix.setOnClickListener { openSettings(intent) }
+            if (!adviceBroughtIntoView) {
+                adviceBroughtIntoView = true
+                // After the layout pass that makes room for it.
+                fix.postDelayed({
+                    if (view != null && fix.isShown) {
+                        val below = (16 * resources.displayMetrics.density).toInt()
+                        fix.requestRectangleOnScreen(android.graphics.Rect(0, 0, fix.width, fix.height + below), false)
+                    }
+                }, 300L)
+            }
+            return
+        }
+        fix.setText(R.string.wireless_checklist_fix)
         if (problem == null) {
             val idle = state.steps.values.all { it == WirelessStatus.StepState.PENDING }
             problemView.visibility = if (idle) View.VISIBLE else View.GONE
@@ -314,9 +343,14 @@ class HomeFragment : Fragment() {
         fix.visibility = if (intent != null) View.VISIBLE else View.GONE
         fix.setOnClickListener {
             if (intent == null) return@setOnClickListener
-            try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
-                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            }
+            openSettings(intent)
+        }
+    }
+
+    /** Opens a settings page, or the settings app itself on a unit that has no such page. */
+    private fun openSettings(intent: Intent) {
+        try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
         }
     }
 
@@ -384,6 +418,32 @@ class HomeFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        carWifiMayHaveChanged()
+    }
+
+    /**
+     * The driver may be coming back from the car's Wi-Fi settings, where the advice sent them. If
+     * the car's own Wi-Fi is off that 2.4 GHz network now, the advice is no longer true, and the
+     * service is told: it can make a Wi-Fi Direct network again that asks for 5 GHz.
+     */
+    private fun carWifiMayHaveChanged() {
+        val state = WirelessStatus.state.value
+        if (state.advice != WirelessStatus.Advice.CAR_WIFI_ON_24GHZ) return
+        val ctx = context ?: return
+        if (com.andrerinas.openheadunit.utils.CarWifiStation.is24Ghz(com.andrerinas.openheadunit.utils.CarWifiStation.mhz(ctx))) return
+        WirelessStatus.clearAdvice()
+        try {
+            ctx.startService(
+                Intent(ctx, com.andrerinas.openheadunit.aap.AapService::class.java)
+                    .setAction(com.andrerinas.openheadunit.aap.AapService.ACTION_CAR_WIFI_CHANGED)
+            )
+        } catch (e: Exception) {
+            com.andrerinas.openheadunit.utils.AppLog.w("Home: could not tell the service that the car's Wi-Fi changed: ${e.message}")
+        }
+    }
+
     override fun onPause() {
         activeDialog?.dismiss()
         activeDialog = null
@@ -392,6 +452,7 @@ class HomeFragment : Fragment() {
 
     override fun onDestroyView() {
         refreshDashboardMapLine = null
+        adviceBroughtIntoView = false
         super.onDestroyView()
     }
 

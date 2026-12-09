@@ -1566,6 +1566,10 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("native-ap-transport", 1)
         set(value) = prefs.edit().putInt("native-ap-transport", value).apply()
 
+    /** Whether a route was ever stored: by a choice in Connection setup or Settings, or by StartingRoute. */
+    val nativeApTransportStored: Boolean
+        get() = prefs.contains("native-ap-transport")
+
     // BLYD 1.0.7: the app hotspot's faster connection, direct display path and 60 fps offer, as one
     // switch. Each part also takes itself back when it does not work (HandoffPace,
     // HotspotPicturePolicy, ProjectionRendererPolicy.forSession); this is the switch for returning
@@ -1582,6 +1586,11 @@ class Settings(private val context: Context) {
             .remove("hotspot-quick-resting-since").remove("hotspot-quick-proven")
             .apply()
     }
+
+    /** How the dashboard's last test picture went (DashboardMap.TestPicture), for the report; empty until one is run. */
+    var dashboardTestResult: String
+        get() = prefs.getString("dashboard-test-result", "") ?: ""
+        set(value) = prefs.edit().putString("dashboard-test-result", value).apply()
 
     /** ProjectionRendererPolicy.DIRECT_*: what the user has said about the app hotspot's direct display path. */
     var hotspotDirectDisplay: Int

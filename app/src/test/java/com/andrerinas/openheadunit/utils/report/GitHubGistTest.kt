@@ -60,7 +60,66 @@ class GitHubGistTest {
     @Test fun aCreatedGistGivesItsLink() {
         val result = GitHubGist.parseUpload(201, """{"id":"aa5a315d61ae9438b18d","html_url":"https://gist.github.com/aa5a315d61ae9438b18d","public":false}""", "4999")
         assertEquals(UploadResult.Created("https://gist.github.com/aa5a315d61ae9438b18d"), result)
-        assertTrue(GitHubGist.parseUpload(201, "{}", null) is UploadResult.Failed)
+    }
+
+    /**
+     * What a car got on 2026-12-08: the answer to a 257 KB report is 264 KB, the app read less, and
+     * the cut text is not JSON. The gist existed; the car said the upload had failed, three times.
+     */
+    @Test fun aLongReportsAnswerArrivesCutAndStillGivesItsLink() {
+        // GitHub's own order and spelling, from the answer to that report: the link comes before
+        // the files, about 500 bytes in, and its slashes are written plainly.
+        val id = "3ada6c55173ad22ba6fce51c45386c7c"
+        val content = JSONObject.quote(
+            "line with a \"quoted\" word and \"html_url\":\"https://gist.github.com/not/this\"\n".repeat(4000))
+        val whole = "{\"url\":\"https://api.github.com/gists/$id\"," +
+            "\"forks_url\":\"https://api.github.com/gists/$id/forks\",\"id\":\"$id\"," +
+            "\"git_pull_url\":\"https://gist.github.com/$id.git\"," +
+            "\"html_url\":\"https://gist.github.com/someone/$id\"," +
+            "\"files\":{\"BLYD-report.txt\":{\"filename\":\"BLYD-report.txt\",\"content\":$content}}," +
+            "\"owner\":{\"html_url\":\"https://github.com/someone\"}}"
+        // The stand-in is an answer the old code read correctly when it arrived whole.
+        assertEquals("https://gist.github.com/someone/$id", JSONObject(whole).getString("html_url"))
+        val cut = whole.take(64 * 1024)
+        assertTrue(whole.length > cut.length)
+        assertEquals(
+            UploadResult.Created("https://gist.github.com/someone/$id"),
+            GitHubGist.parseUpload(201, cut, "4999"))
+    }
+
+    @Test fun aLinkWrittenWithEscapedSlashesIsReadToo() {
+        val body = """{"id":"0123abcd","html_url":"https:\/\/gist.github.com\/someone\/0123abcd","files":{"r.txt":{"content":"cut he"""
+        assertEquals(
+            UploadResult.Created("https://gist.github.com/someone/0123abcd"),
+            GitHubGist.parseUpload(201, body, null))
+    }
+
+    @Test fun onlyAGistAddressIsTakenFromACutAnswer() {
+        val body = """{"html_url":"https://example.com/someone/0123abcd","files":{"r.txt":{"content":"cut he"""
+        assertEquals(UploadResult.Created(GitHubGist.GISTS_PAGE), GitHubGist.parseUpload(201, body, null))
+    }
+
+    @Test fun theReportsOwnTextIsNeverTakenForTheLink() {
+        // Cut before the real link could be read whole: only text that the report itself carried is left.
+        val body = """{"files":{"r.txt":{"content":"see \"html_url\":\"https://gist.github.com/not/this\" and more"""
+        assertEquals(UploadResult.Created(GitHubGist.GISTS_PAGE), GitHubGist.parseUpload(201, body, null))
+    }
+
+    @Test fun theLocationHeaderNamesTheGistWhenTheAnswerDoesNot() {
+        assertEquals(
+            UploadResult.Created("https://gist.github.com/aa5a315d61ae9438b18d"),
+            GitHubGist.parseUpload(201, "", null, "https://api.github.com/gists/aa5a315d61ae9438b18d"))
+        // Only GitHub's own address for a gist is believed.
+        assertEquals(
+            UploadResult.Created(GitHubGist.GISTS_PAGE),
+            GitHubGist.parseUpload(201, "", null, "https://example.com/gists/aa5a315d61ae9438b18d"))
+    }
+
+    @Test fun createdWithoutAnyLinkIsStillSentAndAnOkWithoutOneIsNot() {
+        // 201 is GitHub saying the gist exists: calling it a failure makes the driver send it again.
+        assertEquals(UploadResult.Created(GitHubGist.GISTS_PAGE), GitHubGist.parseUpload(201, "{}", null))
+        assertTrue(GitHubGist.parseUpload(200, "{}", null) is UploadResult.Failed)
+        assertTrue(GitHubGist.parseUpload(200, "<html>sign in to the network</html>", null) is UploadResult.Failed)
     }
 
     @Test fun aRefusedSignInIsToldApartFromALimit() {

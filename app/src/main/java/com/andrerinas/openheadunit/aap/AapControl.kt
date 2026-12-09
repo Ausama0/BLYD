@@ -24,6 +24,8 @@ interface AapControl {
     fun execute(message: AapMessage): Int
 }
 
+private const val MAX_LATE_PINGS_LOGGED = 40
+
 internal class AapControlMedia(
     private val aapTransport: AapTransport,
     private val micRecorder: MicRecorder,
@@ -296,6 +298,10 @@ internal class AapControlService(
         private val settings: Settings,
         private val context: Context): AapControl {
 
+    // Late pings are named one by one, so a report shows when they were; a bad link would
+    // otherwise write a line a second for a whole drive. Read thread only.
+    private var latePingsLogged = 0
+
     override fun execute(message: AapMessage): Int {
 
         when (message.type) {
@@ -350,6 +356,12 @@ internal class AapControlService(
     }
 
     private fun pingRequest(request: Control.PingRequest, channel: Int): Int {
+        // The phone's stamp against this unit's clock: how late the link itself is (PingLateness).
+        val late = SessionTrace.pings?.onPing(request.timestamp, android.os.SystemClock.elapsedRealtime()) ?: -1L
+        if (late > LinkLateness.VERY_LATE_MS && latePingsLogged < MAX_LATE_PINGS_LOGGED) {
+            latePingsLogged++
+            AppLog.i("Link: a ping from the phone arrived ${late}ms late")
+        }
         val response = Control.PingResponse.newBuilder()
                 .setTimestamp(System.nanoTime())
                 .build()
@@ -497,6 +509,10 @@ internal class AapControlGateway(
     }
 
     private fun channelOpenRequest(request: Control.ChannelOpenRequest, channel: Int): Int {
+        // Which of the announced services the phone takes up. A report could not tell a phone
+        // that never asked for the dashboard from one that asked and then sent no stream.
+        AppLog.i("Phone opened channel %s", Channel.name(channel))
+        if (channel == Channel.ID_CLUSTER_VID) com.andrerinas.openheadunit.hud.DashboardMap.Session.channelAsked()
         val msg = AapMessage(channel, Control.ControlMsgType.MESSAGE_CHANNEL_OPEN_RESPONSE_VALUE, Control.ChannelOpenResponse.newBuilder()
                 .setStatus(Common.MessageStatus.STATUS_SUCCESS)
                 .build())

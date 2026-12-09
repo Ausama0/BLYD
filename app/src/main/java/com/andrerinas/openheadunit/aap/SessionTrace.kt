@@ -42,6 +42,21 @@ object SessionTrace {
     @Volatile var link: LinkLateness? = null
         private set
 
+    /**
+     * How late the phone's pings arrive this session: the same link with no encoder in front of
+     * it, which is what tells a slow link from frames the phone made late. Fed by the control
+     * channel, read by the summary.
+     */
+    @Volatile var pings: PingLateness? = null
+        private set
+
+    /**
+     * Whether the session that is up came over Wi-Fi rather than the cable. The cable's sessions
+     * are left exactly as they were (the owner's instruction of 2026-12-04), so a change to
+     * something both kinds share, such as the decoder's watchdog, asks this first.
+     */
+    val wirelessSession: Boolean get() = synchronized(lock) { open && wireless }
+
     /** A session's link is up (TCP accepted, or USB opened). */
     fun begin(route: String, wireless: Boolean) = synchronized(lock) {
         open = true
@@ -62,6 +77,7 @@ object SessionTrace {
         appHotspotOffer = false
         chosenIndex = null
         link = LinkLateness()
+        pings = PingLateness()
     }
 
     /** How far the session got, in order: "secure link", "service discovery". */
@@ -146,6 +162,7 @@ object SessionTrace {
         var offeredFull = false
         var chosenFps: Int? = null
         var linkStats: LinkLateness.Stats? = null
+        var pingStats: PingLateness.Stats? = null
         val line = synchronized(lock) {
             if (!open) return
             open = false
@@ -155,6 +172,7 @@ object SessionTrace {
             offeredFull = offeredRates.size > 1
             chosenFps = chosenIndex?.let { offeredRates.getOrNull(it) }
             linkStats = link?.session()
+            pingStats = pings?.session()
             val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000
             refused = WirelessVideoFallback.isRefusal(
                 wireless = wireless, askedAboveCap = askedAboveCap, reachedDiscovery = reachedDiscovery,
@@ -169,6 +187,7 @@ object SessionTrace {
                 cause = cause,
                 framesShown = framesShown,
                 link = linkStats?.let { LinkLateness.describe(it, seconds) }.orEmpty(),
+                pings = pingStats?.let { PingLateness.describe(it) }.orEmpty(),
             )
         }
         if (framesShown > 0) AppLog.i(line) else AppLog.w(line)
@@ -186,8 +205,9 @@ object SessionTrace {
         cause: String?,
         framesShown: Long,
         link: String = "",
+        pings: String = "",
     ): String = // The cause first: the QR report cuts long lines from the end.
         "Session summary: ended by ${cause ?: "unknown"} after ${seconds}s; $route; got to $reached; " +
             "video ${video ?: "not asked"}; car sensors ${carSensors ?: "not asked"}; frames $framesShown" +
-            (if (link.isEmpty()) "." else "; $link.")
+            (if (link.isEmpty()) "" else "; $link") + (if (pings.isEmpty()) "" else "; $pings") + "."
 }

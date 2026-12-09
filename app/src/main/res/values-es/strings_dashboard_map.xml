@@ -11,4 +11,12 @@
     <string name="dashboard_map_options">Opciones del mapa</string>
     <string name="dashboard_map_applies_next">Los cambios de esta página se aplican desde la próxima conexión.</string>
     <string name="dashboard_map_unavailable">BLYD no ha encontrado en esta unidad un cuadro de instrumentos que pueda usar.</string>
+    <string name="dashboard_test_title">Imagen de prueba</string>
+    <string name="dashboard_test_row_hint">Muestra una imagen de prueba en el cuadro de instrumentos. No hace falta el teléfono. Úsala con el coche parado.</string>
+    <string name="dashboard_test_question">Ahora hay una imagen de prueba azul con la palabra BLYD en el cuadro de instrumentos. Se queda ahí hasta que respondas.\n\n¿No ves nada? Con el menú del volante, pon el cuadro en navegación pequeña o a pantalla completa y vuelve a mirar.\n\n¿Ves la imagen de prueba?</string>
+    <string name="dashboard_test_yes">Sí, la veo</string>
+    <string name="dashboard_test_no">No</string>
+    <string name="dashboard_test_seen">Bien: tu coche muestra lo que BLYD dibuja ahí. El mapa aparece mientras haya una ruta en marcha en Google Maps o Waze en tu teléfono.</string>
+    <string name="dashboard_test_not_seen">Tu coche no ha mostrado la imagen de BLYD. Envía un informe desde Ajustes › Diagnóstico: indica cómo fue esta prueba.</string>
+    <string name="dashboard_test_refused">Tu coche no ha dejado a BLYD abrir una ventana en el cuadro de instrumentos. Envía un informe desde Ajustes › Diagnóstico.</string>
 </resources>

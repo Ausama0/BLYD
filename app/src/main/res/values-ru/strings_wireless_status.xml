@@ -27,4 +27,7 @@
     <string name="wireless_problem_phone_join_failed">Телефону не удалось подключиться к сети Wi-Fi автомобиля.</string>
     <string name="wireless_problem_phone_never_connected">Телефон подключился к Wi-Fi, но Android Auto не подключился. Повторная попытка.</string>
     <string name="wireless_problem_wireless_off_in_settings">Wi-Fi не входит в типы подключения этого приложения, поэтому беспроводное подключение выключено. Включите его в настройках.</string>
+
+    <string name="wireless_advice_car_wifi_24ghz">Wi-Fi автомобиля подключён к сети 2,4 ГГц, и Android Auto приходится делить с ней один канал, поэтому изображение может запаздывать. Отключите автомобиль от этой сети или подключите его к сети 5 ГГц (например, к точке доступа телефона в режиме 5 ГГц), затем подключитесь снова.</string>
+    <string name="wireless_advice_open_wifi">Wi-Fi автомобиля</string>
 </resources>

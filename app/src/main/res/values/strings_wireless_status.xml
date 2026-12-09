@@ -27,4 +27,7 @@
     <string name="wireless_problem_phone_join_failed">The phone couldn\'t join the car\'s Wi-Fi network.</string>
     <string name="wireless_problem_phone_never_connected">The phone joined the Wi-Fi, but Android Auto didn\'t connect. Trying again.</string>
     <string name="wireless_problem_wireless_off_in_settings">Wi-Fi isn\'t among this app\'s connection types, so wireless is off. Turn it on in Settings.</string>
+
+    <string name="wireless_advice_car_wifi_24ghz">The car\'s own Wi-Fi is connected to a 2.4 GHz network, and Android Auto has to share that channel, so the picture can lag. Disconnect the car from that network, or connect it to a 5 GHz one (such as a phone hotspot set to 5 GHz), then connect again.</string>
+    <string name="wireless_advice_open_wifi">Car Wi-Fi settings</string>
 </resources>

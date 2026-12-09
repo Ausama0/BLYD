@@ -12,5 +12,9 @@
     <string name="app_hotspot_toast_unsupported">BLYD\'s hotspot on this car uses a security type Android Auto cannot be told about. Choose Wi-Fi Direct instead.</string>
     <string name="app_hotspot_toast_gave_up">BLYD\'s hotspot could not start. Keep BLYD open and press Connect to try again, or choose Wi-Fi Direct.</string>
     <string name="app_hotspot_boost">Faster app hotspot</string>
-    <string name="app_hotspot_boost_description">Connects about 3 seconds sooner, sends the picture straight to the display and offers the phone 60 fps. BLYD goes back by itself if any of this doesn\'t work on your car. Turn it off to get exactly what BLYD 1.0.6 did.</string>
+    <string name="app_hotspot_boost_description">Connects about 3 seconds sooner, sends the picture straight to the display and offers the phone 60 fps. BLYD goes back by itself if any of this doesn\'t work on your car. Turn it off to get exactly what BLYD 1.0.6 did, or off and on again to start afresh.</string>
+    <string name="app_hotspot_direct_question">Can you see Android Auto on this screen?</string>
+    <string name="app_hotspot_direct_yes">Yes, I see it</string>
+    <string name="app_hotspot_direct_no">No, it is black</string>
+    <string name="app_hotspot_direct_off">BLYD is back to its usual way of drawing the picture. To try the faster way again, turn Faster app hotspot off and on in Settings.</string>
 </resources>

@@ -69,6 +69,22 @@ internal object DashboardMap {
     }
 
     /**
+     * What the test picture found (hud/ClusterTestPicture), as the report says it. The driver's
+     * answer is the one fact about the dashboard that no log can hold otherwise. Pure.
+     */
+    object TestPicture {
+        /** [where] is the window it was shown in; [seen] the driver's answer, null when none came. */
+        fun shown(at: String, where: String, seen: Boolean?): String =
+            "$at: shown as $where; the driver saw it=" + when (seen) {
+                true -> "yes"
+                false -> "no"
+                null -> "no answer"
+            }
+
+        fun notShown(at: String, why: String): String = "$at: not shown ($why)"
+    }
+
+    /**
      * What the last connection did about the dashboard, for the report. A car is the only place
      * the map can be seen and the report is all that comes back from one; a long drive pushes the
      * start of its session out of the report's log, and that is where all of this is said.
@@ -79,6 +95,8 @@ internal object DashboardMap {
         @Volatile private var streamOpened = false
         @Volatile private var askedToDraw = false
         @Volatile private var window: String? = null
+        @Volatile private var channelAsked = false
+        @Volatile private var routeReported = false
         private val pictures = AtomicLong()
 
         /** A session answered the phone's service discovery, with or without the dashboard in it. */
@@ -89,7 +107,23 @@ internal object DashboardMap {
             // BLYD's screen opens the map as it starts, before the session has answered the phone.
             window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) ClusterMapScreen.outcome else null
             pictures.set(0)
+            channelAsked = false
+            routeReported = false
         }
+
+        /**
+         * The phone asked to open the dashboard's video channel, the step before it sets the
+         * stream up. A phone that never asks has not taken the dashboard display up at all.
+         */
+        fun channelAsked() { channelAsked = true }
+
+        /**
+         * The phone's navigation app reported a route being navigated. The first car's report of
+         * 2026-12-08 had the phone told about the dashboard and no stream in three sessions, and
+         * nothing in it said whether a route was running: Android Auto gives a navigation app the
+         * dashboard once it navigates, so the answer decides what "no stream" means.
+         */
+        fun routeReported() { routeReported = true }
 
         /** The phone set up the dashboard's video stream. */
         fun streamOpened() { streamOpened = true }
@@ -103,17 +137,32 @@ internal object DashboardMap {
         /** Where the map's window is, or why there is none. */
         fun window(what: String) { window = what }
 
-        fun describe(): String = describe(announced, streamOpened, askedToDraw, pictures.get(), window)
+        fun describe(): String =
+            describe(announced, streamOpened, askedToDraw, pictures.get(), window, channelAsked, routeReported)
 
-        /** Pure, so it is unit-tested. Each step only happens after the one before it. */
-        fun describe(announced: Boolean?, streamOpened: Boolean, askedToDraw: Boolean, pictures: Long, window: String?): String =
+        /**
+         * Pure, so it is unit-tested. Each step only happens after the one before it. The two
+         * facts about the phone come last, and only when they are given.
+         */
+        fun describe(
+            announced: Boolean?, streamOpened: Boolean, askedToDraw: Boolean, pictures: Long, window: String?,
+            channelAsked: Boolean? = null, routeReported: Boolean? = null,
+        ): String =
             when (announced) {
                 null -> "no connection since BLYD was opened"
                 false -> "the phone was not told about the dashboard (the switch was off when it connected)"
                 true -> "the phone was told about the dashboard; it opened the dashboard stream=${yesNo(streamOpened)}; " +
                     "BLYD asked it to draw there=${yesNo(askedToDraw)}; pictures received=$pictures; " +
-                    "window=${window ?: "not opened"}"
+                    "window=${window ?: "not opened"}" +
+                    (channelAsked?.let { "; the phone asked for the dashboard channel=${yesNo(it)}" } ?: "") +
+                    (routeReported?.let {
+                        "; the phone reported a route being navigated=${yesNo(it)}" +
+                            if (!it && !streamOpened) " ($NO_ROUTE_NOTE)" else ""
+                    } ?: "")
             }
+
+        /** What Google's documentation for navigation apps says about the cluster display. */
+        const val NO_ROUTE_NOTE = "Android Auto draws this map only while a route is being navigated in Google Maps or Waze"
 
         private fun yesNo(value: Boolean) = if (value) "yes" else "no"
     }

@@ -91,4 +91,89 @@ class DecoderStallCausePolicyTest {
         // for, never a wait for the scheduled one.
         assertTrue(DecoderStallCausePolicy.KEYFRAME_STARVATION_PATIENCE_MS < 60_000L)
     }
+
+    // --- BLYD 1.0.8: silence is a stall only when pictures went unanswered for the whole threshold ---
+
+    private fun classifyWaiting(waitedMs: Long, frames: Int, inputIdleGapMs: Long = 0L) =
+        DecoderStallCausePolicy.classify(
+            stallGapMs = 2017L, inputIdleGapMs = inputIdleGapMs, inputIdleThresholdMs = idleThreshold,
+            keyframeDecodedSinceStart = true, sessionHasRendered = true,
+            unansweredInputMs = waitedMs, unansweredFrames = frames,
+        )
+
+    @Test
+    fun `a frame that ends a still screen just before the clock runs out is not a stall`() {
+        // The car's case of 2026-12-08: no picture for 2017 ms, and a frame the codec had held for
+        // a few milliseconds. The old rule rebuilt the codec here.
+        assertEquals(Cause.AWAITING_OUTPUT, classifyWaiting(waitedMs = 12L, frames = 1))
+        assertEquals(Cause.AWAITING_OUTPUT, classifyWaiting(waitedMs = idleThreshold - 1, frames = 60))
+    }
+
+    @Test
+    fun `a decoder that keeps one frame back is not stalled by the frame that ends a pause`() {
+        // Its oldest unanswered picture is as old as the pause; the one that ended it makes two.
+        assertEquals(Cause.AWAITING_OUTPUT, classifyWaiting(waitedMs = 9_000L, frames = 2))
+    }
+
+    @Test
+    fun `a codec answering nothing while pictures keep going in is still a stall`() {
+        assertEquals(Cause.STALLED, classifyWaiting(waitedMs = idleThreshold, frames = 60))
+        assertEquals(Cause.STALLED, classifyWaiting(waitedMs = 7_500L, frames = DecoderStallCausePolicy.MIN_UNANSWERED_FRAMES))
+    }
+
+    @Test
+    fun `an answering codec whose frames are skipped at render is not rebuilt`() {
+        assertEquals(Cause.AWAITING_OUTPUT, classifyWaiting(waitedMs = 0L, frames = 0))
+    }
+
+    @Test
+    fun `a quiet phone comes first whatever is waiting`() {
+        assertEquals(Cause.PHONE_IDLE, classifyWaiting(waitedMs = 9_000L, frames = 60, inputIdleGapMs = idleThreshold + 1))
+    }
+
+    @Test
+    fun `starvation after a rebuild is still named once its pictures have waited`() {
+        val cause = DecoderStallCausePolicy.classify(
+            stallGapMs = 4_000L, inputIdleGapMs = 0L, inputIdleThresholdMs = idleThreshold,
+            keyframeDecodedSinceStart = false, sessionHasRendered = true,
+            unansweredInputMs = 4_000L, unansweredFrames = 120,
+        )
+        assertEquals(Cause.STARVED_OF_KEYFRAME, cause)
+    }
+
+    @Test
+    fun `the watchdog's own two second grid cannot rebuild a healthy decoder`() {
+        // The caller restarts its clock every threshold while the phone is idle. Whenever a frame
+        // then arrives, the pass that finds the clock run out sees a codec that has had the frame
+        // for less than one decode: every arrival time in the last 100 ms before the mark.
+        val tracker = UnansweredInput()
+        for (arrivalBeforeMark in 1L..100L) {
+            tracker.forget()
+            val mark = 10_000L
+            tracker.onInput(mark - arrivalBeforeMark)
+            val now = mark + 17L
+            val cause = DecoderStallCausePolicy.classify(
+                stallGapMs = idleThreshold + 17L, inputIdleGapMs = now - (mark - arrivalBeforeMark),
+                inputIdleThresholdMs = idleThreshold, keyframeDecodedSinceStart = true, sessionHasRendered = true,
+                unansweredInputMs = tracker.waitedMs(now), unansweredFrames = tracker.frames(),
+            )
+            assertEquals("arrived $arrivalBeforeMark ms before the mark", Cause.AWAITING_OUTPUT, cause)
+        }
+    }
+
+    @Test
+    fun `a cable session, which passes neither figure, is judged exactly as before`() {
+        // The decoder gives the two figures for wireless sessions only. Without them the new cause
+        // is never the answer, in the very case it was made for and in every other.
+        val asBefore = DecoderStallCausePolicy.classify(
+            stallGapMs = 2017L, inputIdleGapMs = 12L, inputIdleThresholdMs = idleThreshold,
+            keyframeDecodedSinceStart = true, sessionHasRendered = true,
+        )
+        assertEquals(Cause.STALLED, asBefore)
+        for (stallGap in listOf(2001L, 2017L, 5524L, 10_001L)) for (idle in listOf(0L, 12L, 1999L, 2001L, 30_000L))
+            for (keyframe in listOf(true, false)) for (rendered in listOf(true, false)) {
+                val cause = DecoderStallCausePolicy.classify(stallGap, idle, idleThreshold, keyframe, rendered)
+                assertTrue("gap=$stallGap idle=$idle keyframe=$keyframe rendered=$rendered", cause != Cause.AWAITING_OUTPUT)
+            }
+    }
 }

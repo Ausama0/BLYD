@@ -99,6 +99,17 @@ class ReportSenderTest {
         assertTrue(sleeps.isEmpty())
     }
 
+    /** The car's own case on 2026-12-08: a long report, whose answer arrives cut, is sent once and says so. */
+    @Test fun aCutAnswerToALongReportIsSentNotFailed() {
+        val cut = """{"url":"https://api.github.com/gists/aa5a315d61ae9438b18d","html_url":"https://gist.github.com/someone/aa5a315d61ae9438b18d","files":{"r.txt":{"content":"BLYD 1.0.7 report, cut he"""
+        http.answer(201, cut, mapOf("location" to "https://api.github.com/gists/aa5a315d61ae9438b18d"))
+        assertEquals(Outcome.Sent("https://gist.github.com/someone/aa5a315d61ae9438b18d"), send(MemoryStore(STORED_CREDENTIAL)))
+        assertEquals(1, http.calls.size)
+        // And with nothing but the header to go by.
+        http.answer(201, "", mapOf("location" to "https://api.github.com/gists/aa5a315d61ae9438b18d"))
+        assertEquals(Outcome.Sent("https://gist.github.com/aa5a315d61ae9438b18d"), send(MemoryStore(STORED_CREDENTIAL)))
+    }
+
     @Test fun withoutASignInTheDeviceFlowRunsThenUploads() {
         http.answer(200, deviceCode())
             .answer(200, error("authorization_pending"))

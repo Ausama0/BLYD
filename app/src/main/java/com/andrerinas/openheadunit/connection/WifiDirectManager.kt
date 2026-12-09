@@ -868,12 +868,17 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 // Service discovery caps the picture on a group that is not on 5 GHz.
                 WifiDirectLink.groupMhz = frequency
                 // The same words the app hotspot uses for a link that gets the smaller picture.
+                // When it is the car's own Wi-Fi that keeps the group off 5 GHz, the home screen
+                // says so and offers the car's Wi-Fi settings: the driver can change that, BLYD
+                // cannot.
+                val heldBack = com.andrerinas.openheadunit.utils.CarWifiStation.holdsNetworkOn24Ghz(stationMhzNow(), frequency)
                 com.andrerinas.openheadunit.utils.WirelessStatus.setNetworkDetail(
                     "Wi-Fi Direct · " + when {
                         frequency > 4000 -> "5 GHz ($frequency MHz)"
                         frequency > 0 -> "2.4 GHz ($frequency MHz) · picture limited for this link"
                         else -> "band unknown · picture limited for this link"
-                    }
+                    },
+                    if (heldBack) com.andrerinas.openheadunit.utils.WirelessStatus.Advice.CAR_WIFI_ON_24GHZ else null
                 )
             }
 
@@ -1505,6 +1510,17 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     }
 
     @SuppressLint("MissingPermission")
+    /**
+     * Whether this unit's group is up on 2.4 GHz and making it again would ask for 5 GHz afresh
+     * ([NativeBandFailurePolicy.worthAskingAgain]). Read-only; the service decides what to do.
+     * It asks about a group whose frequency has been read, so it is false from stop() until the
+     * next group has formed, and by then that group's own request has renewed the memory.
+     */
+    fun wouldAskForFiveGhzAgain(): Boolean =
+        com.andrerinas.openheadunit.utils.CarWifiStation.is24Ghz(WifiDirectLink.groupMhz) &&
+            bandRequestRejected == null && bandRequestNeverFormed == null &&
+            NativeBandFailurePolicy.worthAskingAgain(bandRefusedAtStationMhz, stationMhzNow())
+
     fun startNativeAaQuietHost() {
         sessionOwnership.start()
         stoppedByForeign = false
@@ -2704,4 +2720,21 @@ internal object NativeBandFailurePolicy {
     /** Whether a remembered refusal still stands: only while the unit's own Wi-Fi has not moved. */
     fun stillRefused(refusedAtStationMhz: Int?, stationMhzNow: Int): Boolean =
         refusedAtStationMhz != null && refusedAtStationMhz == stationMhzNow
+
+    /**
+     * Whether a group that is already up is worth making again to ask for the band afresh: the
+     * request was refused with the unit's own Wi-Fi on [refusedAtStationMhz], and that Wi-Fi has
+     * since left 2.4 GHz (it is off every network, or on a 5 GHz one). A group that is up is
+     * otherwise kept for as long as the route runs, so a driver who took the car off its 2.4 GHz
+     * network would stay on that channel until the app was restarted.
+     *
+     * Moving from one 2.4 GHz channel to another is not a reason: the radio is held on 2.4 GHz
+     * just the same (the first car's own Wi-Fi went from 2412 to 2417 MHz between two
+     * connections), and a working group would be dropped for a request that is refused again.
+     * After the new request the refusal, if there is one, is remembered for the new channel, so
+     * this cannot repeat without the Wi-Fi changing again.
+     */
+    fun worthAskingAgain(refusedAtStationMhz: Int?, stationMhzNow: Int): Boolean =
+        refusedAtStationMhz != null && !stillRefused(refusedAtStationMhz, stationMhzNow) &&
+            !com.andrerinas.openheadunit.utils.CarWifiStation.is24Ghz(stationMhzNow)
 }
